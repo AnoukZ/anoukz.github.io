@@ -12,7 +12,7 @@
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261211c)</i></small>
+<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261211d)</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 <!-- <img    id="RitmeBoard1"  width=   0 height=   0  src="RitmeBord1.png" alt="RitmeBord1.png missing"> -->
@@ -46,6 +46,8 @@
 <img    id="ClefP"           width=0 height=0  src="Sleutel-P.png"  alt="Sleutel-P.png missing">
 <img    id="ClefDo"          width=0 height=0  src="Sleutel-Do.png" alt="Sleutel-Do.png missing">
 
+<img    id="StaffLinesIcon"  width=0 height=0  src="Icon-StaffLines.png" alt="Icon-StaffLines.png missing">
+
 <canvas id="myCanvas" width=900 height= 450 tabindex=0>
         Sorry, your browser does not support the HTML5 canvas tag.
 </canvas>
@@ -54,7 +56,7 @@
 <script>
 "use strict";
 
-var appVersion      = "(December 2026; v261211c)";	// Single location for the version text (also shown in help)
+var appVersion      = "(December 2026; v261211d)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker
 var helpVisible     = true;							// Start with help visible
 
@@ -93,6 +95,7 @@ var activeItem      = 0;		// Indicates the Item (either a rhythm or a note) that
 
 var nrOfStaffLines  = 5;		// Number of staff lines: 1 through 5
 var staffLineSpace  = 50;		// Distance in pixels between adjacent staff lines
+var staffIconSize   = 2*clearEdge;	// Size and clickable width of the staff line control
 
 var clefIndex       = 5;        // 0: None, 1: G clef, 2: F clef, 3: C clef 4: P clef 5: Do clef
 var clefClickArea   = { x: 2*clearEdge, width: 140, height: 350 }	// Clickable area for all clefs
@@ -138,6 +141,7 @@ window.onload = function()
 		document.getElementById(clef).addEventListener("load", drawBoard);
 	}
 
+	document.getElementById("StaffLinesIcon").addEventListener("load", drawBoard);
 	myCanvas.addEventListener( "click",   userInput    );	// Mouse/touch clicks on the board
 	myCanvas.addEventListener( "keydown", userKeyInput );	// Keyboard input (replaces deprecated onkeypress)
 
@@ -277,6 +281,13 @@ function drawBoard ()
 		}
 		ctx.stroke();
 		
+		// Staff line control, aligned with the highest of the five staff lines
+		var staffIcon = document.getElementById("StaffLinesIcon");
+		if (staffIcon.complete && staffIcon.naturalWidth > 0)
+		{
+			ctx.drawImage(staffIcon, boardWidth-staffIconSize, boardHeight*0.25-2*staffLineSpace, staffIconSize, staffIconSize);
+		}
+		
 		// Draw the selected clef at the beginning of the staff, unless "None" is selected
 		var clefImage = document.getElementById(["ClefG", "ClefF", "ClefC", "ClefP", "ClefDo"][clefIndex-1]);
 
@@ -411,7 +422,10 @@ function drawClickableAreas ()
              j < nrOfItems ? "ITEM " + (j+1) : "INACTIEF");
 
     if (makerMode == "Melodie")
+    {
         area(clefClickArea.x, h*0.25-clefClickArea.height/2, clefClickArea.width, clefClickArea.height, "rgba(235,70,190,0.15)", "SLEUTEL / SPATIE");
+        area(w-staffIconSize, h*0.25-2*staffLineSpace, staffIconSize, staffIconSize, "rgba(245,165,30,0.15)", "LIJNEN");
+    }
 
     area( w/2-6*clearEdge,                  0, 12*clearEdge, 2*clearEdge, "rgba(245,165,30,0.15)", "TITEL / HELP" );
     area(               0, h*0.25-4*clearEdge,  2*clearEdge, 8*clearEdge, "rgba(245,165,30,0.15)", "-"            );
@@ -490,6 +504,11 @@ function userInput( event )
 	var key       = 0xFF;	// 0xFF indicates normal operation, any other value represents a user input from keyboard
 
 	if (debugOn >= 1) { document.getElementById("debuglog").innerHTML = debugLog; }
+
+	// Clicking the staff line icon cycles through 1 to 5 lines, just like '0'
+	if (makerMode == "Melodie" && x >= boardWidth-staffIconSize && x <= boardWidth &&
+	    y >= boardHeight*0.25-2*staffLineSpace && y <= boardHeight*0.25-2*staffLineSpace+staffIconSize)
+	{ userKey(48); return; }
 
 	// Clicking the clef area cycles through all clefs, just like Space
 	if (makerMode == "Melodie")
