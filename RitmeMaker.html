@@ -12,7 +12,7 @@
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261210d)</i></small>
+<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261210e)</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 <!-- <img    id="RitmeBoard1"  width=   0 height=   0  src="RitmeBord1.png" alt="RitmeBord1.png missing"> -->
@@ -44,6 +44,7 @@
 <img    id="ClefF"           width=0 height=0  src="Sleutel-F.png"  alt="Sleutel-F.png missing">
 <img    id="ClefC"           width=0 height=0  src="Sleutel-C.png"  alt="Sleutel-C.png missing">
 <img    id="ClefP"           width=0 height=0  src="Sleutel-P.png"  alt="Sleutel-P.png missing">
+<img    id="ClefDo"          width=0 height=0  src="Sleutel-Do.png" alt="Sleutel-Do.png missing">
 
 <canvas id="myCanvas" width=900 height= 450 tabindex=0>
         Sorry, your browser does not support the HTML5 canvas tag.
@@ -53,7 +54,7 @@
 <script>
 "use strict";
 
-var appVersion      = "(December 2026; v261210d)";	// Single place for the version text (also shown in help)
+var appVersion      = "(December 2026; v261210e)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker
 var helpVisible     = true;							// Start with help visible
 
@@ -64,12 +65,12 @@ var boardImage      = "RitmeBoard" + boardVariant; // Select board image dependi
 
 var boardWidth      = myCanvas.width;		// original horizontal resolution of the background image
 var boardHeight     = myCanvas.height;		// original vertical   resolution of the background image
-var boardDivider    = myCanvas.height/2;	// divides the board in top (places) and bottom (rhythms)
+var boardDivider    = myCanvas.height/2;	// divides the board in top (spots) and bottom (items)
 
 var clearEdge       = 20;					// size of "Clear Screen" area in top lef/right corner
 
-var rhythmWidth     = 100;					// original horizontal resolution of a rhythm image
-var rhythmHeight    = 146;					// original vertical   resolution of a rhythm image
+var itemWidth       = 100;					// original horizontal resolution of an item image
+var itemHeight      = 146;					// original vertical   resolution of an item image
 
 var fontSmall       = "italic      16px Comic Sans MS";
 var fontMedium      = "italic bold 30px Comic Sans MS";
@@ -78,28 +79,30 @@ var fontLarge       = "            60px Comic Sans MS";
 var debugOn         = 0;		// Activates all debug logging, 0: logging OFF, x: level 'x' logging ON (max 7)
 var debugLog        = "Info:";	// Used for debug logging only
 
-// <boardPlace> is an aray that contains <maxNrOfPlaces> Placeholders at the top of the screen
-// On every index it contains either 0, which means place is empty, or the <selectedRhythm>
-var boardPlace      = [];
+// <boardSlot> is an aray that contains <maxNrOfSlots> at the top of the screen
+// On every index it contains either 0, which means a spot is empty, or the <activeItem>
+var boardSlot       = [];
 
-var staffLines      = 5;		// Number of staff lines: 1 through 5
+var maxNrOfSlots    = 8;		// Max number of slots (areas where an object can be placed) at the top half of the screen
+var nrOfSlots       = 4;		// Number of displayed/selectable slots
+var maxNrOfItems    = 10;		// Max number of displayable Items (Rhythms/Notes) at the bottom half of the screen
+var nrOfItems       = 1;		// Number of displayed/selectable Items
+
+var activeSlot      = 0;		// Indicates the Slot that is selected
+var activeItem      = 0;		// Indicates the Item (either a rhythm or a note) that is selected
+
+var nrOfStaffLines  = 5;		// Number of staff lines: 1 through 5
 var staffLineSpace  = 50;		// Distance in pixels between adjacent staff lines
-var clefIndex       = 0;        // 0: None, 1: G clef, 2: F clef, 3: C clef 4: P clef
-var clefClick       = 
-    { x: clearEdge, centerY: 0.250, width: 150, height: 350 }	// Clickable area for all clefs
-var clefSettings    = [
-    { x: -20, centerY: 0.26 , height: 310 }, // G clef
-    { x: 30,  centerY: 0.223, height: 200 }, // F clef
-    { x: 15,  centerY: 0.253, height: 230 }, // C clef
-    { x: 5,   centerY: 0.250, height: 150 }  // P clef (percussion/rythm)
-];
 
-var maxNrOfPlaces   = 4;		// Max number of placeholders "Places"
-var maxNrOfRhythms  = 9;		// Max number of displayable "Rhythms"
-var nrOfRhythms     = 1;		// Number of displayed/selectable "Rhythms"
-
-var selectedPlace   = 0;		// Indicates the Placeholder that is selected
-var selectedRhythm  = 0;		// Indicates the Rhythm that is selected
+var clefIndex       = 5;        // 0: None, 1: G clef, 2: F clef, 3: C clef 4: P clef 5: Do clef
+var clefClickArea   = { x: clearEdge, width: 150, height: 350 }	// Clickable area for all clefs
+var clefPosition    = [
+						{ x: -20, cY: 0.26 , height: 310 }, // G clef
+						{ x: 30,  cY: 0.223, height: 200 }, // F clef
+						{ x: 15,  cY: 0.253, height: 230 }, // C clef
+						{ x: 30,  cY: 0.250, height: 150 }, // P clef (percussion/rythm)
+						{ x: 40,  cY: 0.250, height: 110 }  // Do clef (singing)
+					  ];
 
 
 function makerTitle () { return makerMode + " Maker"; }
@@ -130,7 +133,7 @@ window.onload = function()
 		document.getElementById("RitmeImage" + (i < 10 ? "0" : "") + i).addEventListener("load", drawBoard);
 	}
 
-	for (var clef of ["ClefG", "ClefF", "ClefC", "ClefP"])
+	for (var clef of ["ClefG", "ClefF", "ClefC", "ClefP", "ClefDo"])
 	{
 		document.getElementById(clef).addEventListener("load", drawBoard);
 	}
@@ -171,8 +174,8 @@ function initBoard ()
 		debugLog += " Unknown board variant " + boardVariant; document.getElementById("debuglog").innerHTML = debugLog;
 	}
 
-	boardPlace = []; // Clear all placeholders and then add a cleared (0) entry for each placeholder
-	for ( var i = 0; i < maxNrOfPlaces ; i++ ) { boardPlace[i] = 0 }
+	boardSlot = []; // Clear the board by setting 'item index' to 0 for each slot
+	for ( var i = 0; i < maxNrOfSlots ; i++ ) { boardSlot[i] = 0 }
 }
 
 function drawBoard ()
@@ -181,25 +184,26 @@ function drawBoard ()
 	var ctx   = myCanvas.getContext("2d");
 	var width = 0;
 	var i, x, xOffset, yOffset;
-	var scale, rw, rh;		// Scale factor and scaled width/height of a Rhythm image on this screen
+	var xxOffset, yyOffset;			// xx/yy offset are the extra hor/ver offsets to reserve room for a clef and drop below the staff
+	var scale, itemW, itemH;		// Scale factor and scaled width/height of an Item image on this screen
 
 	myCanvas.width  = window.innerWidth  - clearEdge;		// Leave room on the side   to clear the scrollbar
 	myCanvas.height = window.innerHeight - clearEdge*3;		// Leave room at the bottom to clear the scrollbar
 
 	boardWidth      = myCanvas.width;		// original horizontal resolution of the background image
 	boardHeight     = myCanvas.height;		// original vertical   resolution of the background image
-	boardDivider    = myCanvas.height/2;	// divides the board in top (places) and bottom (rhythms)
+	boardDivider    = myCanvas.height/2;	// divides the board in top (spots) and bottom (items)
 
-	// Scale the Rhythm images down (never up) so they fit on smaller screens, e.g. a tablet
+	// Scale the Item images down (never up) so they fit on smaller screens, e.g. a tablet
 	scale = Math.min( 1,
-	                  ( boardWidth / Math.max(maxNrOfPlaces,1) - clearEdge*2 - 4 ) / rhythmWidth,	// fit inside a Placeholder rectangle
-	                  ( boardWidth / maxNrOfRhythms            - clearEdge   - 4 ) / rhythmWidth,	// fit inside a Rhythm rectangle
-	                  ( boardDivider                           - clearEdge*2     ) / rhythmHeight );	// fit inside half of the board height
+	                  ( boardWidth / Math.max(nrOfSlots,1) - clearEdge*2 - 4 ) / itemWidth,		// fit inside a Slot rectangle
+	                  ( boardWidth / maxNrOfItems          - clearEdge   - 4 ) / itemWidth,		// fit inside an Item rectangle
+	                  ( boardDivider                       - clearEdge*2     ) / itemHeight );	// fit inside half of the board height
 	scale = Math.max( scale, 0.1 );		// Never smaller than 10%, even on a tiny window
-	rw    = rhythmWidth  * scale;
-	rh    = rhythmHeight * scale;
+	itemW = itemWidth  * scale;
+	itemH = itemHeight * scale;
 
-	if (debugOn >= 4) { document.getElementById("debuglog4").innerHTML = "4) drawBoard() boardWidth:" + boardWidth + ", boardHeight:" + boardHeight + " rhythmWidth:" + rw + ", rhythmHeight:" + rh + " scale:" + scale.toFixed(2); }
+	if (debugOn >= 4) { document.getElementById("debuglog4").innerHTML = "4) drawBoard() boardWidth:" + boardWidth + ", boardHeight:" + boardHeight + " itemWidth:" + itemW + ", itemHeight:" + itemH + " scale:" + scale.toFixed(2); }
 
 	ctx.save();		// Save current context settings, to prevent changes in this function on general settings
 
@@ -209,100 +213,101 @@ function drawBoard ()
 	ctx.fillRect( 0, 0, boardWidth, boardHeight );
 
 	ctx.font         = fontMedium;
-	ctx.fillStyle    = "whitesmoke";
-//	ctx.fillStyle    = "gainsboro";
-//	ctx.fillStyle    = "silver";
+//	ctx.fillStyle    = "gainsboro";													// Semi invisible color to avoid distraction
+	ctx.fillStyle    = "silver";
 	ctx.textBaseline = "top";
-	ctx.textAlign    = "left";   ctx.fillText( "X", 2, 2 );			// Write X on top left of the window
-	ctx.textAlign    = "right";  ctx.fillText( "X", boardWidth-2, 2 );	// Write X on top right of the window
+	ctx.textAlign    = "left";   ctx.fillText( "X", 2, 2 );							// Write X on top left of the window
+	ctx.textAlign    = "right";  ctx.fillText( "X", boardWidth-2, 2 );				// Write X on top right of the window
 
-//	ctx.fillStyle    = "ghostwhite";
 	ctx.textBaseline = "top";
-	ctx.textAlign    = "center"; ctx.fillText( makerTitle(), boardWidth/2, 2 );	// Write the title on the top center of the image
+	ctx.textAlign    = "center"; ctx.fillText( makerTitle(), boardWidth/2, 2 );		// Write the title on the top center of the image
 
 	ctx.font         = fontLarge;
-//	ctx.fillStyle    = "silver";
 	ctx.textBaseline = "middle";
-	ctx.textAlign    = "left";   ctx.fillText( "<", 0,          boardHeight*0.25 );	// Write '<' on mid/left  of top    half
-	ctx.textAlign    = "right";  ctx.fillText( ">", boardWidth, boardHeight*0.25 );	// Write '>' on mid/right of top    half
+	ctx.textAlign    = "left";   ctx.fillText( "-", 0,          boardHeight*0.25 );	// Write '-' on mid/left  of top    half
+	ctx.textAlign    = "right";  ctx.fillText( "+", boardWidth, boardHeight*0.25 );	// Write '+' on mid/right of top    half
 	ctx.textAlign    = "left";   ctx.fillText( "<", 0,          boardHeight*0.75 );	// Write '<' on mid/left  of bottom half
 	ctx.textAlign    = "right";  ctx.fillText( ">", boardWidth, boardHeight*0.75 );	// Write '>' on mid/right of bottom half
 
-	if (makerMode == "Ritme")
+
+	// Draw the slots
+	ctx.lineWidth = "2"; ctx.strokeStyle = "gainsboro";						// Properties of the Slot rectangles
+
+	xxOffset = (makerMode == "Melodie") ? clefClickArea.width : clearEdge;	// Add additional offset in Melodie mode
+	yyOffset = (makerMode == "Melodie") ? staffLineSpace*4.5  : 0;			// Add additional offset in Melodie mode
+	width    = (boardWidth - clearEdge - xxOffset) / nrOfSlots;				// Available width per slot, including spacing
+
+	for (i = 0; i < nrOfSlots; i++)											// Draw and fill all visible slots
 	{
-		ctx.lineWidth = "2";      ctx.strokeStyle = "black";	// Properties of the Placeholder rectangles
+		xOffset = clearEdge;
+		yOffset = (boardDivider - itemH) / 2;
 
-		if ( maxNrOfPlaces > 0 ) { width = boardWidth / maxNrOfPlaces }
+		// Draw the slot rectangle
+		ctx.strokeRect( xxOffset + i * width + xOffset, yyOffset + yOffset, width - 2*clearEdge, (makerMode == "Melodie") ? 2*clearEdge : itemH );
 
-		for ( i = 0; i < maxNrOfPlaces ; i++ )					// Draw and fill all placeholders
+		// Draw the selected item inside the slot
+		if (boardSlot[i] > 0 && boardSlot[i] <= nrOfItems)
 		{
-			xOffset = clearEdge;						// Horizontal offset to stay away from left and right window edges
-			yOffset = (boardDivider-rh)/2;	// Vertical offset to draw the Placeholder down from the window top
-		
-			// Draw a Placeholder rectangle with sufficient interspace Rect(x,y,w,h)
-			ctx.strokeRect( i*width+xOffset, yOffset, width-xOffset*2, rh );
-
-			// If the Placeholder contains a Rhythm, then fill by drawing the right one inside
-			if ( boardPlace[i] > 0 && boardPlace[i] <= nrOfRhythms )
-			{
-				x = i * width + (width - rw) / 2 ;
-				drawMakerImage( ctx, boardPlace[i], x, yOffset, rw, rh );
-			}
+			x = xxOffset + i * width + (width - itemW) / 2;
+			drawMakerImage(ctx, boardSlot[i], x, yOffset+6, itemW, itemH);
 		}
 	}
-	else if (makerMode == "Melodie")
-	{
-		// Draw the staff centered on the same height as the upper navigation arrows.
-		ctx.beginPath();
-		ctx.lineWidth = 2;
-		ctx.strokeStyle = "black";
 
-		for (i = 0; i < staffLines; i++)
+	if (makerMode == "Melodie")	// Draw the staff, centered at the height of the upper navigation arrows
+	{
+		// First, artifically erase the top line of the Slot rectangle by overwriting it in white
+		ctx.lineWidth = 4; ctx.strokeStyle = "white";
+		ctx.strokeRect( 0, yyOffset + (boardDivider - itemH) / 2, boardWidth, 2);
+
+		ctx.beginPath();
+		ctx.lineWidth = 2; ctx.strokeStyle = "black";
+
+		for (i = 0; i < nrOfStaffLines; i++)
 		{
 			var staffY = boardHeight * 0.25 + (2 - i) * staffLineSpace; // Fixed five-line positions, from bottom upward
-			ctx.moveTo(clearEdge, staffY);
-			ctx.lineTo(boardWidth - clearEdge, staffY);
+			ctx.moveTo( 2*clearEdge, staffY );
+			ctx.lineTo( boardWidth - 2*clearEdge, staffY );
 		}
-
 		ctx.stroke();
 		
 		// Draw the selected clef at the beginning of the staff, unless "None" is selected
-		var clefImage = document.getElementById(["ClefG", "ClefF", "ClefC", "ClefP"][clefIndex-1]);
+		var clefImage = document.getElementById(["ClefG", "ClefF", "ClefC", "ClefP", "ClefDo"][clefIndex-1]);
 
 		if (clefIndex > 0 && clefImage.complete && clefImage.naturalWidth > 0)
 		{
-			var settings  = clefSettings[clefIndex-1];
+			var settings  = clefPosition[clefIndex-1];
 			var clefWidth = settings.height * clefImage.naturalWidth / clefImage.naturalHeight;
 
-			ctx.drawImage( clefImage, settings.x, boardHeight * settings.centerY - settings.height / 2, clefWidth, settings.height );
+			ctx.drawImage( clefImage, settings.x, boardHeight * settings.cY - settings.height / 2, clefWidth, settings.height );
 		}
 	}
 
 	ctx.lineWidth = "5"; ctx.strokeStyle = "ghostwhite";	// Properties of the divider line
 	ctx.strokeRect( 0, boardDivider, boardWidth, 1 );		// Draw the top/bottom divider line
 		
-	if ( maxNrOfRhythms > 0 ) { width = boardWidth / maxNrOfRhythms }
 
-	for ( i = 0 ; i < nrOfRhythms ; i++ )
+	width = (boardWidth - 2*clearEdge) / maxNrOfItems;			// Available width per slot, including spacing
+
+	for ( i = 0; i < nrOfItems; i++ )											// Draw and fill all visible slots
 	{
-		if ( i+1 == selectedRhythm )
-		{	// Properties of the Rhythm rectangle, which is selected
+		if ( i+1 == activeItem )
+		{	// Properties of the Item rectangle, which is selected
 			ctx.lineWidth = "4";  ctx.strokeStyle = "red"; 
 		}
 		else
-		{	// Properties of the Rhythm rectangles, when not selected	 
+		{	// Properties of the Item rectangles, when not selected	 
 			ctx.lineWidth = "1";  ctx.strokeStyle = "black";
 		}
 
-		xOffset = clearEdge/2;						// Horizontal offset to stay away from left and right window edges
-		yOffset = (boardDivider-rh)/2;	// Vertical offset to draw the Placeholder down from the window top
+		xOffset = clearEdge;
+		yOffset = (boardDivider - itemH) / 2;
 
-		// Draw a Rhythm rectangle with sufficient interspace Rect(x,y,w,h)
-		ctx.strokeRect( i*width+xOffset, boardDivider+yOffset, width-xOffset*2, rh );
+		// Draw an Item rectangle with sufficient interspace Rect(x,y,w,h)
+		ctx.strokeRect( clearEdge + i * width + xOffset, boardDivider + yOffset, width - 2*clearEdge, itemH );
 
-		// Draw the correct Rhythm image in the above drawn rectangle
-		x = i * width + (width - rw) / 2 ;
-		drawMakerImage( ctx, i+1, x, boardDivider+yOffset, rw, rh );
+		// Draw the available item inside the selection rectangle
+		x = clearEdge + i * width + (width - itemW) / 2;
+		drawMakerImage(ctx, i+1, x, boardDivider+yOffset, itemW, itemH);
 	}
 
 	ctx.restore();	// Restore previous context settings, as they where saved at the beginning of this function
@@ -312,9 +317,9 @@ function drawBoard ()
 	if (helpVisible) { drawHelp(); }
 }
 
-function drawMakerImage ( ctx, rhythm, x, y, w, h )
+function drawMakerImage ( ctx, item, x, y, w, h )
 {
-	var img = document.getElementById("RitmeImage"+((rhythm>9)?"":"0")+rhythm);
+	var img = document.getElementById("RitmeImage"+((item>9)?"":"0")+item);
 
 	if ( img && img.complete && img.naturalWidth > 0 )
 	{
@@ -324,10 +329,10 @@ function drawMakerImage ( ctx, rhythm, x, y, w, h )
 		ctx.drawImage( img, x + (w - imageWidth)/2, y + (h - imageHeight)/2, imageWidth, imageHeight );
 	}
 	else
-	{	// Image missing or broken: show the rhythm number instead, so the rest of the board is still drawn
+	{	// Image missing or broken: show the item number instead, so the rest of the board is still drawn
 		ctx.save();
 		ctx.font = fontMedium;  ctx.fillStyle = "red";  ctx.textAlign = "center";  ctx.textBaseline = "middle";
-		ctx.fillText( "?" + rhythm, x + w/2, y + h/2 );
+		ctx.fillText( "?" + item, x + w/2, y + h/2 );
 		ctx.restore();
 	}
 }
@@ -339,95 +344,74 @@ function drawHelp ()
 
 	boardWidth    = myCanvas.width;		// original horizontal resolution of the background image
 	boardHeight   = myCanvas.height;	// original vertical   resolution of the background image
-	boardDivider  = myCanvas.height/2;	// divides the board in top (places) and bottom (rhythms)
+	boardDivider  = myCanvas.height/2;	// divides the board in top (spots) and bottom (items)
 
 	ctx.save();		// Save current context settings, to prevent changes in this function on general settings
 
 	ctx.font      = fontSmall;
 	ctx.fillStyle = "black";  ctx.textAlign = "center";  ctx.textBaseline = "middle";
 
-	ctx.fillText( "Selecteer hieronder een Ritme/Noot/Rust, klik daarna op een vak hierboven", boardWidth/2, boardDivider-40 );
-	ctx.fillText( "Klik op een 'X' of druk op <Enter> om het bord te wissen",              boardWidth/2, boardDivider-20 );
-//	ctx.fillText( "Druk op <Spatie> om de sleutel te kiezen, of '0' voor meer keuzes",     boardWidth/2, boardDivider-20 );
-	ctx.fillText( "Gebruik '0', '-' of '+' voor het aantal vakken/lijnen; <Spatie> voor...",  boardWidth/2, boardDivider+0  );
-	ctx.fillText( "Klik '<' of '>' om minder/meer ritmes of noten te krijgen",             boardWidth/2, boardDivider+20 );
-	ctx.fillText( "Druk op '1', '2', '3', … '9' om het aantal keuzes weer te geven",       boardWidth/2, boardDivider+40 );
-
-//	ctx.fillText( "Select a rhythm below, then click a position above",                    boardWidth/2, boardDivider-40 );
-//	ctx.fillText( "Click an 'X' or press <Enter> to erase the board",                      boardWidth/2, boardDivider-20 );
-//	ctx.fillText( "Click '<' or '>' to decrease or increase positions or rhythms",         boardWidth/2, boardDivider+0  );
-//	ctx.fillText( "Press <Space> to toggle 3 / 4 positions, or '0' for more options",      boardWidth/2, boardDivider+20 );
-//	ctx.fillText( "Press '1', '2', '3', … '9' to select the number of rhythms below",      boardWidth/2, boardDivider+40 );
-
-	ctx.fillText( '"' + makerTitle() + '" ' + appVersion,                                  boardWidth/2, boardDivider+60 );
-
-	ctx.font         = fontMedium;
-//	ctx.fillStyle    = "whitesmoke";
-//	ctx.fillStyle    = "gainsboro";
-	ctx.fillStyle    = "silver";
-	ctx.textBaseline = "top";
-	ctx.textAlign    = "left";   ctx.fillText( "X", 2, 2 );			// Write X on top left of the window
-	ctx.textAlign    = "right";  ctx.fillText( "X", boardWidth-2, 2 );	// Write X on top right of the window
-
-//	ctx.fillStyle    = "ghostwhite";
-	ctx.textBaseline = "top";
-	ctx.textAlign    = "center"; ctx.fillText( makerTitle(), boardWidth/2, 2 );	// Write the title on the top center of the image
-
-	ctx.font         = fontLarge;
-//	ctx.fillStyle    = "silver";
-	ctx.textBaseline = "middle";
-	ctx.textAlign    = "left";   ctx.fillText( "<", 0,          boardHeight*0.25 );	// Write '<' on mid/left  of top    half
-	ctx.textAlign    = "right";  ctx.fillText( ">", boardWidth, boardHeight*0.25 );	// Write '>' on mid/right of top    half
-	ctx.textAlign    = "left";   ctx.fillText( "<", 0,          boardHeight*0.75 );	// Write '<' on mid/left  of bottom half
-	ctx.textAlign    = "right";  ctx.fillText( ">", boardWidth, boardHeight*0.75 );	// Write '>' on mid/right of bottom half
+	ctx.fillText( "Selecteer onder een ritme/noot en plaats dat in een vak boven",                 boardWidth/2, boardDivider- 50 );
+	ctx.fillText( "Wis de invulregel met <Enter>, of klik 'X' (bovenaan in de hoeken)",            boardWidth/2, boardDivider- 30 );
+	ctx.fillText( "-/+ verkleint/vergroot het aantal invul vakken boven",                          boardWidth/2, boardDivider-  5 );
+	ctx.fillText( "</> verkleint/vergroot het aantal ritme/noten keuzes onder",                    boardWidth/2, boardDivider+ 15 );
+	ctx.fillText( "Cijfer 1 t/m 9 zet direct het aantal keuzes onder",                             boardWidth/2, boardDivider+ 35 );
+	ctx.fillText( "R/M schakelt tussen Ritme en Melodie modus, of klik bovenaan op "+makerTitle(), boardWidth/2, boardDivider+ 60 );
+	ctx.fillText( "In Melodie modus: <Spatie> = kiest sleutel, 0 = aantal notenbalk lijnen",       boardWidth/2, boardDivider+ 80 );
+	ctx.fillText( '"' + makerTitle() + '"  ' + appVersion,                                         boardWidth/2, boardDivider+105 );
 	
 	ctx.restore();	// Restore previous context settings, as they where saved at the beginning of this function
 }
 
 function userKey( key )
 {
-	// <Enter> to reset the board and clear the screen
-	if (key == 13) { initBoard(); selectedRhythm = 0 }
+	// <Enter>, 'X' (or 'x') to reset the board and clear the screen
+	if (key == 13 || key == 88 || key == 120) { initBoard(); activeItem = 0 }
 
-	// <Space> to toggle between 3 and 4 Placeholders
-	if (key == 32) { if (makerMode == "Melodie") { clefIndex = (clefIndex + 1) % 5 } else { maxNrOfPlaces = (maxNrOfPlaces == 4) ? 3 : 4 } }
+	// 'R' (or 'r') activates Ritme Maker
+	if (key == 82 || key == 114) { makerMode = "Melodie"; switchMaker() }
+	// 'M' (or 'm') activates Melodie Maker
+	if (key == 77 || key == 109) { makerMode = "Ritme";   switchMaker() }
 
-	// '0' cycles through staff lines or rhythm placeholders
-	if (key == 48 && makerMode == "Ritme")   { maxNrOfPlaces = (maxNrOfPlaces >= 8) ? 2 : maxNrOfPlaces + 1; }
-	if (key == 48 && makerMode == "Melodie") { staffLines    = (staffLines    >= 5) ? 1 : staffLines    + 1; }
+	// <Space> to toggle between 3 and 4 slots (in Ritme mode), or select the next clef (in Melodie mode)
+	if (key == 32) { if (makerMode == "Ritme") { nrOfSlots = (nrOfSlots == 4) ? 3 : 4 } else { clefIndex = (clefIndex + 1) % 6 } }
 
-	// '-' (or '_') to decrease the number of Placeholders/StaffLines, with hard stop at 1
-	if (key == 45 || key == 95) { if (makerMode == "Melodie") { staffLines = Math.max(1, staffLines-1) } else { maxNrOfPlaces = Math.max(2, maxNrOfPlaces-1) } }
+	// '0' cycles through staff lines or slots
+	if (key == 48 && makerMode == "Ritme")   { nrOfSlots      = (nrOfSlots      >= 8) ? 2 : nrOfSlots      + 1; }
+	if (key == 48 && makerMode == "Melodie") { nrOfStaffLines = (nrOfStaffLines >= 5) ? 1 : nrOfStaffLines + 1; }
 
-	// '+' (or '=') to increase the number of staff lines, with hard stop at 5
-	if (key == 43 || key == 61) { if (makerMode == "Melodie") { staffLines = Math.min(5, staffLines+1) } else { maxNrOfPlaces = Math.min(8, maxNrOfPlaces+1) } }
+	// '-' (or '_') to decrease the number of slots, with hard minimum stop at 1 (at least one slot msust be visible)
+	if (key == 45 || key == 95) { nrOfSlots = Math.max(2, nrOfSlots-1) }
 
-	// '1', '2', '3' ... '9' to select the nr of available Rhythms
-	if (key >= 49 && key <= 48+maxNrOfRhythms) { nrOfRhythms = key-48 }
+	// '+' (or '=') to increase the number of slots, with hard maximum stop at <maxNrOfSlots> (=8?)
+	if (key == 43 || key == 61) { nrOfSlots = Math.min(maxNrOfSlots, nrOfSlots+1) }
 
-	// '<' (or ',') to decrease the nr of Rhythms, with hard stop at min
-	if (key == 60 || key == 44) { nrOfRhythms = (nrOfRhythms > 1) ? nrOfRhythms-1 : nrOfRhythms }
+	// '1', '2', '3' ... '9' to select the nr of available Items (Rhythm/Note)
+	if (key >= 49 && key <= 48+maxNrOfItems) { nrOfItems = key-48 }
 
-	// '>' or '.' to increase the nr of Rhythms, with hard stop at max
-	if (key == 62 || key == 46) { nrOfRhythms = (nrOfRhythms < maxNrOfRhythms) ? nrOfRhythms+1 : nrOfRhythms }
+	// '<' (or ',') to decrease the nr of Items, with hard stop at min
+	if (key == 60 || key == 44) { nrOfItems = (nrOfItems > 1) ? nrOfItems-1 : nrOfItems }
 
-	if (debugOn >= 2) { document.getElementById("debuglog2").innerHTML = "2) userKey( '" + key + "' ) max#P " + maxNrOfPlaces + " max#R " + maxNrOfRhythms + " #R " + nrOfRhythms }
+	// '>' or '.' to increase the nr of Items, with hard stop at max
+	if (key == 62 || key == 46) { nrOfItems = (nrOfItems < maxNrOfItems) ? nrOfItems+1 : nrOfItems }
+
+	if (debugOn >= 2) { document.getElementById("debuglog2").innerHTML = "2) userKey( '" + key + "' ) max#S " + maxNrOfSlots + " #S " + nrOfSlots + " max#I " + maxNrOfItems + " #I " + nrOfItems }
 
 	// '?' to show help screen, otherwise redraw full board
-	if (key == 63) { helpVisible = true; } else { helpVisible = false; }; drawBoard();
+	if (key == 63 && !helpVisible) { helpVisible = true; } else { helpVisible = false; }; drawBoard();
 }
 
 function userKeyInput( event )
 {
 	var key = 0;
 
-	if ( event.ctrlKey || event.metaKey || event.altKey ) { return }	// Leave browser shortcuts (e.g. Ctrl '+' zoom) alone
+	if ( event.ctrlKey || event.metaKey || event.altKey ) { return }		// Leave browser shortcuts (e.g. Ctrl '+' zoom) alone
 
 	if      ( event.key == "Enter"     ) { key = 13 }						// Same codes as the former keypress handling
 	else if ( event.key.length == 1    ) { key = event.key.charCodeAt(0) }	// Printable character: ' ', '0'..'9', '+', '?', ...
-	else    { return }													// Other keys (arrows, Shift, ...) are ignored
+	else    { return }														// Other keys (arrows, Shift, ...) are ignored
 
-	if ( key == 32 ) { event.preventDefault() }	// <Space> must not scroll the page
+	if ( key == 32 ) { event.preventDefault() }								// <Space> must not scroll the page
 
 	if (debugOn >= 6) { debugLog += " '" + key + "'";	document.getElementById("debuglog").innerHTML = debugLog }
 
@@ -448,64 +432,54 @@ function userInput( event )
 	// Clicking the clef area cycles through all clefs, just like Space
 	if (makerMode == "Melodie")
 	{
-		var clefClickY = boardHeight * clefClick.centerY - clefClick.height / 2;
-		if ( x >= clefClick.x &&	x <= clefClick.x + clefClick.width &&	y >= clefClickY && y <= clefClickY + clefClick.height ) { userKey(32); return; }
+		var clefClickY = boardHeight*0.25 - clefClickArea.height/2;
+		if ( x >= clefClickArea.x &&	x <= clefClickArea.x + clefClickArea.width &&	y >= clefClickY && y <= clefClickY + clefClickArea.height ) { userKey(32); return; }
 	}
 
 	// Center of the topline (and key '?'): shows the help text until next key or click
-	if ( y < clearEdge            && x > (boardWidth/2     - 4*clearEdge) && x < (boardWidth/2     + 4*clearEdge) ) { key = 63; if (helpVisible) { switchMaker(); return; }}
+	if ( y < 2*clearEdge          && x > (boardWidth/2     - 6*clearEdge) && x < (boardWidth/2     + 6*clearEdge) ) { key = 63; if (helpVisible) { switchMaker(); return; }}
 
-	// Far left/right of the center of the top half (and key '-'/'+'): decrease/increase Placeholders/StaffLines
-	if ( x < clearEdge            && y > (boardHeight*0.25 - 2*clearEdge) && y < (boardHeight*0.25 + 2*clearEdge) ) { key = 45 }
-	if ( x > boardWidth-clearEdge && y > (boardHeight*0.25 - 2*clearEdge) && y < (boardHeight*0.25 + 2*clearEdge) ) { key = 43 }
+	// Far left/right of the center of the top half (and key '-'/'+'): decrease/increase Slots
+	if ( x < clearEdge            && y > (boardHeight*0.25 - 4*clearEdge) && y < (boardHeight*0.25 + 4*clearEdge) ) { key = 45 }
+	if ( x > boardWidth-clearEdge && y > (boardHeight*0.25 - 4*clearEdge) && y < (boardHeight*0.25 + 4*clearEdge) ) { key = 43 }
 
-	// Far left/right of the center of the bottom half (and key '<'/'>'): decrease/increase Rhythms
-	if ( x < clearEdge            && y > (boardHeight*0.75 - 2*clearEdge) && y < (boardHeight*0.75 + 2*clearEdge) ) { key = 60 }
-	if ( x > boardWidth-clearEdge && y > (boardHeight*0.75 - 2*clearEdge) && y < (boardHeight*0.75 + 2*clearEdge) ) { key = 62 }
+	// Far left/right of the center of the bottom half (and key '<'/'>'): decrease/increase items
+	if ( x < clearEdge            && y > (boardHeight*0.75 - 4*clearEdge) && y < (boardHeight*0.75 + 4*clearEdge) ) { key = 60 }
+	if ( x > boardWidth-clearEdge && y > (boardHeight*0.75 - 4*clearEdge) && y < (boardHeight*0.75 + 4*clearEdge) ) { key = 62 }
 
 	if ( key != 0xFF )
 	{
 		debugText += " (click2key '" + key + "') "
 	}
-	else if ( y < clearEdge && ( x < clearEdge || x > boardWidth-clearEdge ) )
+	else if ( y < 2*clearEdge && ( x < 2*clearEdge || x > boardWidth-2*clearEdge ) )
 	{									// Both top corners of the screen mean "Clear Screen"
-		selectedRhythm = 0;
-		group          = 0;
+		activeItem = 0;	group = 0;
 		initBoard();
 	}
-	else if ( y < boardDivider )		// Upper part of the screen, select one of the Places
+	else if ( y < boardDivider )		// Upper part of the screen, select one of the Slots
 	{
-		selectedPlace  = 0 ; 
-		group          = 1 ;
-		index          = Math.max( 1, Math.ceil( x / ( boardWidth / maxNrOfPlaces ) ) );
+		activeSlot = 0; group = 1;
+		index       = Math.max( 1, Math.ceil( x / ( boardWidth / nrOfSlots ) ) );
 	}
-	else								// Lower part of the screen, select one of the Rhythms
+	else								// Lower part of the screen, select one of the items
 	{
-		selectedRhythm = 0 ; 
-		group          = 2 ;
-		index          = Math.max( 1, Math.ceil( x / ( boardWidth / maxNrOfRhythms ) ) );
+		activeItem = 0; group = 2;
+		index       = Math.max( 1, Math.ceil( x / ( boardWidth / maxNrOfItems ) ) );
 	}
 
 	if ( group == 1 )
 	{
-		selectedPlace = index ;
+		activeSlot = index ;
 		
-		if ( boardPlace[index-1] > 0 )				// If Place already contains a Rhythm...
-		{
-			boardPlace[index-1] = 0;				// ...then empty this place
-		}
-		else
-		{
-			boardPlace[index-1] = selectedRhythm;	// ...else fill this place with Rhythm
-		}
+		if ( boardSlot[index-1] > 0 ) { boardSlot[index-1] = 0;          }	// If Slot occupied, then empty it
+		else                          {	boardSlot[index-1] = activeItem; }	// ...else fill this spot with item
 	}
 	else if ( group == 2 )
 	{
-		selectedRhythm = ( index <= nrOfRhythms ) ? index : 0	// Empty slot: no (invisible) Rhythm selected
+		activeItem = ( index <= nrOfItems ) ? index : 0;					// Empty slot: no (invisible) Item selected
 	}
 	
-	debugText += " G" + group + " I" + index + " P" + selectedPlace + " R" + selectedRhythm + " key '" + key + "'"
-	debugText += " boardPlace[] " + boardPlace;
+	debugText += " G" + group + " I" + index + " S" + activeSlot + " a" + activeItem + " key '" + key + "'" + " boardSlot[] " + boardSlot;
 	if (debugOn >= 1) { document.getElementById("debuglog1").innerHTML = "1) userInput() " + debugText; }
 
 	if ( key != 0xFF ) { userKey( key ) } else { helpVisible = false; drawBoard(); }
