@@ -459,7 +459,18 @@ function userInput( event )
 	else if ( y < boardDivider )		// Upper part of the screen, select one of the Slots
 	{
 		activeSlot = 0; group = 1;
-		index       = Math.max( 1, Math.ceil( x / ( boardWidth / nrOfSlots ) ) );
+
+		if (makerMode == "Melodie")
+		{
+			var xxOffset = clefClickArea.width;
+			var width = (boardWidth - clearEdge - xxOffset) / nrOfSlots;
+
+			index = Math.max(1, Math.ceil((x - xxOffset - clearEdge) / width));
+		}
+		else
+		{
+			index = Math.max(1, Math.ceil(x / (boardWidth / nrOfSlots)));
+		}
 	}
 	else								// Lower part of the screen, select one of the items
 	{
