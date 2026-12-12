@@ -4,19 +4,13 @@
 <head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 	<title>Ritme Maker</title>
 	<meta  name="viewport" content="width=device-width, initial-scale=1.0">
-	<style type="text/css">
-		body    { color: white; background-color: black }
-		svg     { color: red;   background-color: transparent }
-		address { margin-top: 0.1em; padding-top: 0.1em; border-top: thin dotted }
-	</style>
+	<style type="text/css"> body { color: white; background-color: black }</style>
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261211d)</i></small>
+<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261212g)</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
-<!-- <img    id="RitmeBoard1"  width=   0 height=   0  src="RitmeBord1.png" alt="RitmeBord1.png missing"> -->
-<!-- <img    id="RitmeBoard2"  width=   0 height=   0  src="RitmeBord2.png" alt="RitmeBord2.png missing"> -->
 
 <img    id="RitmeImage01"    width=0 height=0  src="Ritme01.png"    alt="Ritme01.png missing">
 <img    id="RitmeImage02"    width=0 height=0  src="Ritme02.png"    alt="Ritme02.png missing">
@@ -48,7 +42,7 @@
 
 <img    id="StaffLinesIcon"  width=0 height=0  src="Icon-StaffLines.png" alt="Icon-StaffLines.png missing">
 
-<canvas id="myCanvas" width=900 height= 450 tabindex=0>
+<canvas id="myCanvas" width=1280 height= 800 tabindex=0>
         Sorry, your browser does not support the HTML5 canvas tag.
 </canvas>
 
@@ -56,20 +50,36 @@
 <script>
 "use strict";
 
-var appVersion      = "(December 2026; v261211d)";	// Single location for the version text (also shown in help)
-var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker
-var helpVisible     = true;							// Start with help visible
+// ****************************************************
+// *** GLOBALS ****************************************
+// ****************************************************
+
+var appVersion      = "(December 2026; v261212g)";	// Single location for the version text (also shown in help)
+var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker (or set via url param ?mode=Melodie)
+var helpVisible     = false;						// Show visible help text on startup
+
+var debugOn         = 0;							// Activates all debug logging, 0: logging OFF, x: level 'x' logging ON (max 7) (or set via url param ?debug=#)
+var debugLog        = "Info:";						// Used for debug logging only
 
 var myCanvas        = document.getElementById("myCanvas");	// Explicit reference instead of implicit global
 
-var boardVariant    = 1;
-var boardImage      = "RitmeBoard" + boardVariant; // Select board image depending on the variant
-
 var boardWidth      = myCanvas.width;				// original horizontal resolution of the background image
 var boardHeight     = myCanvas.height;				// original vertical   resolution of the background image
-var boardDivider    = myCanvas.height/2;			// divides the board in top (spots) and bottom (items)
+var boardAlignTop   = 0.30;							// Upper vertical alignment
+var boardAlignDiv   = 0.70;							// Divider as fraction of canvas height
+var boardAlignBtm   = 0.85;							// Lower vertical alignment
+var boardDivider    = boardHeight*boardAlignDiv;	// divides the board in top (spots) and bottom (items)
 
-var clearEdge       = 20;							// size of "Clear Screen" area in top lef/right corner
+var scaling = {
+    referenceWidth     : 1280,
+	referenceHeight    :  800,
+    horizontalThreshold:  600,
+	verticalThreshold  :  500,
+    minFontSize        :   12,
+	minClickSize       :   40
+};
+
+var clearEdge       = 20;							// size of "Clear Screen" area in top left/right corner
 
 var itemWidth       = 100;							// original horizontal resolution of an item image
 var itemHeight      = 146;							// original vertical   resolution of an item image
@@ -78,67 +88,66 @@ var fontSmall       = "italic      16px Comic Sans MS";
 var fontMedium      = "italic bold 30px Comic Sans MS";
 var fontLarge       = "            60px Comic Sans MS";
 
-var debugOn         = 0;		// Activates all debug logging, 0: logging OFF, x: level 'x' logging ON (max 7)
-var debugLog        = "Info:";	// Used for debug logging only
-
 // <boardSlot> is an aray that contains <maxNrOfSlots> at the top of the screen
 // On every index it contains either 0, which means a spot is empty, or the <activeItem>
 var boardSlot       = [];
 
-var maxNrOfSlots    = 8;		// Max number of slots (areas where an object can be placed) at the top half of the screen
-var nrOfSlots       = 4;		// Number of displayed/selectable slots
-var maxNrOfItems    = 10;		// Max number of displayable Items (Rhythms/Notes) at the bottom half of the screen
-var nrOfItems       = 1;		// Number of displayed/selectable Items
+var maxNrOfSlots    = 8;							// Max number of slots (areas where an object can be placed) at the top half of the screen
+var nrOfSlots       = 4;							// Number of displayed/selectable slots (or set via url param ?slots=#)
+var maxNrOfItems    = 10;							// Max number of displayable Items (Rhythms/Notes) at the bottom half of the screen
+var nrOfItems       = 1;							// Number of displayed/selectable Items (or set via url param ?items=#)
+var activeItem      = 0;							// Indicates the Item (either a rhythm or a note) that is selected
 
-var activeSlot      = 0;		// Indicates the Slot that is selected
-var activeItem      = 0;		// Indicates the Item (either a rhythm or a note) that is selected
+var nrOfStaffLines  = 5;							// Number of staff lines: 1 through 5 (or set via url param ?staff=#)
+var staffLineSpace  = 50;							// Distance in pixels between adjacent staff lines
+var staffIconSize   = 2*clearEdge;					// Size and clickable width of the staff line control
 
-var nrOfStaffLines  = 5;		// Number of staff lines: 1 through 5
-var staffLineSpace  = 50;		// Distance in pixels between adjacent staff lines
-var staffIconSize   = 2*clearEdge;	// Size and clickable width of the staff line control
-
-var clefIndex       = 5;        // 0: None, 1: G clef, 2: F clef, 3: C clef 4: P clef 5: Do clef
-var clefClickArea   = { x: 2*clearEdge, width: 140, height: 350 }	// Clickable area for all clefs
-var clefPosition    = [
-						{ x: -20, cY: 0.26 , height: 310 }, // G clef
-						{ x: 30,  cY: 0.223, height: 200 }, // F clef
-						{ x: 15,  cY: 0.253, height: 230 }, // C clef
-						{ x: 30,  cY: 0.250, height: 150 }, // P clef (percussion/rythm)
-						{ x: 40,  cY: 0.250, height: 110 }  // Do clef (singing)
+var clefIndex       = 5;							// 0: None, 1: G clef, 2: F clef, 3: C clef 4: P clef 5: Do clef (or set via url param ?clef=#)
+var clefClickArea   = { x: 2*clearEdge, width: 100, height: 350 }	// Clickable area for all clefs
+var clefs           = [
+						{ id: "ClefG",  x: -20, cY: 0.26 , height: 310 },	// G clef
+						{ id: "ClefF",  x:  30, cY: 0.223, height: 200 },	// F clef
+						{ id: "ClefC",  x:  15, cY: 0.253, height: 230 },	// C clef
+						{ id: "ClefP",  x:  30, cY: 0.250, height: 150 },	// P clef (percussion/rythm)
+						{ id: "ClefDo", x:  40, cY: 0.250, height: 110 }	// Do clef (singing)
 					  ];
 
+// Existing image elements are preloaded for both modes; no source swapping is needed.
+var makerImages     = { Ritme: [], Melodie: [] };
 
-function makerTitle () { return makerMode + " Maker"; }
 
-function updateMakerLabel ()
-{
-	document.title = makerTitle();
-	document.getElementById("versionLine").textContent = '"' + makerTitle() + '" ' + appVersion;
-}
-
-function switchMaker ()
-{
-	makerMode = (makerMode == "Ritme") ? "Melodie" : "Ritme";
-	updateMakerLabel();
-	for (var i = 1; i <= 10; i++)
-	{
-		var number = (i < 10 ? "0" : "") + i;
-		document.getElementById("RitmeImage" + number).src = makerMode + number + ".png";
-	}
-	drawBoard();
-}
+// ****************************************************
+// *** FUNCTIONS (startup/resize) *********************
+// ****************************************************
 
 window.onload = function()
 {
-	updateMakerLabel();
-	for (var i = 1; i <= 10; i++)
-	{
-		document.getElementById("RitmeImage" + (i < 10 ? "0" : "") + i).addEventListener("load", drawBoard);
-	}
+    var urlParam = new URLSearchParams(window.location.search);
+	var urlValue;		    // Optional URL '?' parameters: debug=4&mode=Melodie&slots=6&items=8
 
-	for (var clef of ["ClefG", "ClefF", "ClefC", "ClefP", "ClefDo"])
+	urlValue = urlParam.get("debug"); if (urlValue !== null && /^[0-7]$/.test(urlValue)) { debugOn   = Number(urlValue); }
+	urlValue = urlParam.get("mode" ); if (urlValue == "Ritme" || urlValue == "Melodie")  { makerMode = urlValue          }
+	urlValue = urlParam.get("slots"); if (urlValue !== null && /^[0-7]$/.test(urlValue) && urlValue >= 2 && urlValue <= maxNrOfSlots) { nrOfSlots      = Number(urlValue); }
+	urlValue = urlParam.get("items"); if (urlValue !== null && /^[0-7]$/.test(urlValue) && urlValue >= 1 && urlValue <= maxNrOfItems) { nrOfItems      = Number(urlValue); }
+	urlValue = urlParam.get("clef" ); if (urlValue !== null && /^[0-7]$/.test(urlValue) && urlValue >= 0 && urlValue <= clefs.length) { clefIndex      = Number(urlValue); }
+	urlValue = urlParam.get("staff"); if (urlValue !== null && /^[0-7]$/.test(urlValue) && urlValue >= 1 && urlValue <= 5)            { nrOfStaffLines = Number(urlValue); }
+
+	updateMakerLabel();
+
+	for (var i = 1; i <= maxNrOfItems; i++)
 	{
-		document.getElementById(clef).addEventListener("load", drawBoard);
+		var number = (i < 10 ? "0" : "") + i;
+		for (var mode of ["Ritme", "Melodie"])
+		{
+			var img = document.getElementById(mode + "Image" + number);
+			makerImages[mode][i] = img;
+			img.addEventListener("load", drawBoard);
+		}
+	}
+	
+	for (var clef of clefs)
+	{
+		document.getElementById(clef.id).addEventListener("load", drawBoard);
 	}
 
 	document.getElementById("StaffLinesIcon").addEventListener("load", drawBoard);
@@ -158,9 +167,28 @@ window.onresize = function()
 	drawBoard();
 }
 
-function logDimensions ()
+
+// ****************************************************
+// *** FUNACTIONS (application) ***********************
+// ****************************************************
+
+function appTitle () { return makerMode + " Maker"; }
+
+function updateMakerLabel ()
 {
-	// log dimensions of board, window and screen size
+	document.title = appTitle();
+	document.getElementById("versionLine").textContent = '"' + appTitle() + '" ' + appVersion + ' - w'+boardWidth+' h'+boardHeight + (debugOn>0 ? ' - Debug:' + debugOn : "");
+}
+
+function selectMakerMode ( mode )
+{
+	makerMode = mode;
+	updateMakerLabel();
+	drawBoard();
+}
+
+function logDimensions ()				// log dimensions of board, window and screen size
+{
 	debugLog  = "Info:";
 	debugLog += " boardW:"        + boardWidth        + ",H:" + boardHeight
 	debugLog += " window.innerW:" + window.innerWidth + ",H:" + window.innerHeight;
@@ -172,89 +200,155 @@ function initBoard ()
 {
 	if (debugOn >= 6) { debugLog += " initBoard()"; document.getElementById("debuglog").innerHTML = debugLog; }
 
-	// Boards use index 0 to indicate where the next marker should be drawn, values -1 and 9 indicate unused items
-	if (boardVariant != 1 && boardVariant != 2)
-	{
-		debugLog += " Unknown board variant " + boardVariant; document.getElementById("debuglog").innerHTML = debugLog;
-	}
-
 	boardSlot = []; // Clear the board by setting 'item index' to 0 for each slot
 	for ( var i = 0; i < maxNrOfSlots ; i++ ) { boardSlot[i] = 0 }
 }
 
-// Shared upper-slot geometry for drawing, clicking and debugging.
-function getSlotLayout ()
+function responsiveFactors ()			// Scale each axis only below its configured threshold.
 {
-    var offset = (makerMode == "Melodie") ? clefClickArea.width : clearEdge;
-    return { offset: offset, width: (boardWidth - clearEdge - offset) / nrOfSlots };
+    return {
+        x: Math.min(1, boardWidth / scaling.horizontalThreshold),
+        y: Math.min(1, boardHeight / scaling.verticalThreshold)
+    };
+}
+function scaledFont (font, factor)
+{
+    return font.replace(/(\d+(?:\.\d+)?)px/, function(match, size) {
+        return Math.max(scaling.minFontSize, Math.round(Number(size)*factor)) + "px";
+    });
+}
+
+function computeLayout ()				// Calculate shared geometry and adaptive dimensions for both modes.
+{
+    var w           = boardWidth;
+	var h           = boardHeight;
+    var factors     = responsiveFactors();
+    var edge        = clearEdge * factors.x;
+    var space       = staffLineSpace * factors.y;
+    var iconSize    = staffIconSize * Math.min(factors.x, factors.y);
+    var clefWidth   = Math.max(scaling.minClickSize, clefClickArea.width * factors.x);
+    var clefHeight  = Math.max(scaling.minClickSize, clefClickArea.height * factors.y);
+	
+    var divider     = h * boardAlignDiv;
+    var top         = h * boardAlignTop;
+    var bottom      = h * boardAlignBtm;
+
+    var offset      = ((makerMode == "Melodie") ? clefWidth : 0) + edge;
+    var slotWidth   = (w - edge - offset) / nrOfSlots;
+    var itemStep    = (w - 2*edge) / maxNrOfItems;
+    var itemHitStep = w / maxNrOfItems;
+
+    var scale = Math.max( Math.min( 1,
+									(w / Math.max(nrOfSlots,1) - edge*2 - 4) / itemWidth,
+									(w / maxNrOfItems - edge - 4) / itemWidth,
+									(Math.min(divider, h-divider) - edge*2) / itemHeight,
+									factors.y
+								  ), 0.1);
+
+    var itemW = itemWidth * scale, itemH = itemHeight * scale;
+
+    return {
+			width    : w, height: h, divider: divider, top: top, bottom: bottom,
+			factors  : factors, edge: edge, staffSpace: space, iconSize: iconSize,
+			clickSize: Math.max( scaling.minClickSize, 2*edge ),
+			slot     : { offset: offset, width: slotWidth, y: top-itemH/2, extraY: (makerMode == "Melodie") ? 3*space+itemH/2 : 0 },
+			item     : { width: itemStep, hitWidth: itemHitStep, y: bottom-itemH/2 },
+			image    : { scale: scale, width: itemW, height: itemH },
+			staff    : { centerY: top, iconY: top/2-iconSize/2 },
+			clef     : { clickX: clefClickArea.x*factors.x, clickY: top-clefHeight/2, clickWidth: clefWidth, clickHeight: clefHeight }
+    };
+}
+
+function getSlotLayout ()				// Keep the existing API until the later rendering and hit-table steps.
+{
+    var layout = computeLayout();
+    return { offset: layout.slot.offset, width: layout.slot.width };
 }
 
 function drawBoard ()
 {
-	var c     = document.getElementById("myCanvas"); c.focus();
+	myCanvas.focus();
 	var ctx   = myCanvas.getContext("2d");
 	var width = 0;
-	var i, x, xOffset, yOffset;
-	var xxOffset, yyOffset;			// xx/yy offset are the extra hor/ver offsets to reserve room for a clef and drop below the staff
-	var scale, itemW, itemH;		// Scale factor and scaled width/height of an Item image on this screen
+	var i, x, yOffset;
+	var xxOffset, yyOffset;									// xx/yy offset are the extra hor/ver offsets to reserve room for a clef and drop the slot box below the staff
+	var scale, itemW, itemH;								// Scale factor and scaled width/height of an Item image on this screen
 
 	myCanvas.width  = window.innerWidth  - clearEdge;		// Leave room on the side   to clear the scrollbar
 	myCanvas.height = window.innerHeight - clearEdge*3;		// Leave room at the bottom to clear the scrollbar
 
-	boardWidth      = myCanvas.width;			// original horizontal resolution of the background image
-	boardHeight     = myCanvas.height;			// original vertical   resolution of the background image
-	boardDivider    = myCanvas.height/2;		// divides the board in top (spots) and bottom (items)
+	boardWidth      = myCanvas.width;						// original horizontal resolution of the background image
+	boardHeight     = myCanvas.height;						// original vertical   resolution of the background image
+	boardDivider    = myCanvas.height*boardAlignDiv;		// divides the board in top (spots) and bottom (items)
 
-	// Scale the Item images down (never up) so they fit on smaller screens, e.g. a tablet
-	scale = Math.min( 1,
-	                  ( boardWidth / Math.max(nrOfSlots,1) - clearEdge*2 - 4 ) / itemWidth,		// fit inside a Slot rectangle
-	                  ( boardWidth / maxNrOfItems          - clearEdge   - 4 ) / itemWidth,		// fit inside an Item rectangle
-	                  ( boardDivider                       - clearEdge*2     ) / itemHeight );	// fit inside half of the board height
-	scale = Math.max( scale, 0.1 );		// Never smaller than 10%, even on a tiny window
-	itemW = itemWidth  * scale;
-	itemH = itemHeight * scale;
+    var layout   = computeLayout();
+    boardDivider = layout.divider;
+    scale        = layout.image.scale;
+    itemW        = layout.image.width;
+    itemH        = layout.image.height;
 
 	if (debugOn >= 4) { document.getElementById("debuglog4").innerHTML = "4) drawBoard() boardWidth:" + boardWidth + ", boardHeight:" + boardHeight + " itemWidth:" + itemW + ", itemHeight:" + itemH + " scale:" + scale.toFixed(2); }
 
 	ctx.save();		// Save current context settings, to prevent changes in this function on general settings
 
-//	boardImage = "RitmeBoard" + boardVariant;					// Select image of the selected variant
-//	ctx.drawImage( document.getElementById(boardImage), 0, 0 );	// Draw the board as the background image
+	drawHeader (ctx);
+	drawDivider(ctx);
+	drawSlots  (ctx, layout, itemW, itemH);
+	drawStaff  (ctx, layout, itemH);
+	drawItems  (ctx, layout, itemW, itemH);
+
+	ctx.restore();	// Restore previous context settings, as they where saved at the beginning of this function
+
+	if (debugOn >= 6) { document.getElementById("debuglog").innerHTML = debugLog; }
+	
+	if (helpVisible) { drawHelp(); }
+}
+
+function drawHeader ( ctx )									// Drawing sections share the geometry calculated by computeLayout()
+{
+    var layout     = computeLayout();
+    var clearEdge  = layout.edge;
+    var fontMedium = scaledFont(window.fontMedium || "italic bold 30px Comic Sans MS", layout.factors.y);
+    var fontLarge  = scaledFont(window.fontLarge  || "            60px Comic Sans MS", layout.factors.y);
+
 	ctx.fillStyle = "white";
-	ctx.fillRect( 0, 0, boardWidth, boardHeight );
+	ctx.fillRect( 0, 0, boardWidth, boardHeight );												// Clear the complete board
 
 	ctx.font         = fontMedium;
-//	ctx.fillStyle    = "gainsboro";													// Semi invisible color to avoid distraction
-	ctx.fillStyle    = "silver";
-	ctx.textBaseline = "top";
-	ctx.textAlign    = "left";   ctx.fillText( "X", 2, 2 );							// Write X on top left of the window
-	ctx.textAlign    = "right";  ctx.fillText( "X", boardWidth-2, 2 );				// Write X on top right of the window
+	ctx.fillStyle    = "gainsboro";																// All text in semi invisible color to avoid distraction
+//	ctx.fillStyle    = "silver";																// Alternative color to show more visibility
 
 	ctx.textBaseline = "top";
-	ctx.textAlign    = "center"; ctx.fillText( makerTitle(), boardWidth/2, 2 );		// Write the title on the top center of the image
+	ctx.textAlign    = "left";   ctx.fillText( "X",                   2, 2 );					// Write X on top left of the window
+	ctx.textAlign    = "center"; ctx.fillText( appTitle(), boardWidth/2, 2 );					// Write the title on the top center of the image
+	ctx.textAlign    = "right";  ctx.fillText( "X",        boardWidth-2, 2 );					// Write X on top right of the window
 
 	ctx.font         = fontLarge;
 	ctx.textBaseline = "middle";
-	ctx.textAlign    = "left";   ctx.fillText( "-", 0,          boardHeight*0.25 );	// Write '-' on mid/left  of top    half
-	ctx.textAlign    = "right";  ctx.fillText( "+", boardWidth, boardHeight*0.25 );	// Write '+' on mid/right of top    half
-	ctx.textAlign    = "left";   ctx.fillText( "<", 0,          boardHeight*0.75 );	// Write '<' on mid/left  of bottom half
-	ctx.textAlign    = "right";  ctx.fillText( ">", boardWidth, boardHeight*0.75 );	// Write '>' on mid/right of bottom half
+	ctx.textAlign    = "left";   ctx.fillText( "-", 0,          boardHeight*boardAlignTop );	// Write '-' on mid/left  of top    half
+	ctx.textAlign    = "right";  ctx.fillText( "+", boardWidth, boardHeight*boardAlignTop );	// Write '+' on mid/right of top    half
+	ctx.textAlign    = "left";   ctx.fillText( "<", 0,          boardHeight*boardAlignBtm );	// Write '<' on mid/left  of bottom half
+	ctx.textAlign    = "right";  ctx.fillText( ">", boardWidth, boardHeight*boardAlignBtm );	// Write '>' on mid/right of bottom half
+}
 
+function drawSlots ( ctx, layout, itemW, itemH )
+{
+    var clearEdge = layout.edge;
 
+    var i, x, yOffset, xxOffset, yyOffset, width;
 	// Draw the slots
-	ctx.lineWidth = "2"; ctx.strokeStyle = "gainsboro";					// Properties of the Slot rectangles
+	ctx.lineWidth = 2; ctx.strokeStyle = "gainsboro";						// Properties of the Slot rectangles
 
-	xxOffset = getSlotLayout().offset;									// Reserve a fixed clef position in Melodie mode
-	yyOffset = (makerMode == "Melodie") ? staffLineSpace*4.5  : 0;		// Add additional offset in Melodie mode
-	width    = getSlotLayout().width;									// Shared slot width
+	xxOffset = layout.slot.offset;										// Reserve a fixed clef position in Melodie mode
+	yyOffset = layout.slot.extraY;	// Add additional offset in Melodie mode
+	width    = layout.slot.width;										// Shared slot width
 
-	for (i = 0; i < nrOfSlots; i++)										// Draw and fill all visible slots
+	for (i = 0; i < nrOfSlots; i++)											// Draw and fill all visible slots
 	{
-		xOffset = clearEdge;
-		yOffset = (boardDivider - itemH) / 2;
+		yOffset = layout.slot.y;
 
 		// Draw the slot rectangle
-		ctx.strokeRect( xxOffset + i * width + xOffset, yyOffset + yOffset, width - 2*clearEdge, (makerMode == "Melodie") ? 2*clearEdge : itemH );
+		ctx.strokeRect( xxOffset + i * width + clearEdge/2, yyOffset + yOffset, width - clearEdge, (makerMode == "Melodie") ? 2*clearEdge : itemH );
 
 		// Draw the selected item inside the slot
 		if (boardSlot[i] > 0 && boardSlot[i] <= nrOfItems)
@@ -262,20 +356,31 @@ function drawBoard ()
 			x = xxOffset + i * width + (width - itemW) / 2;
 			drawMakerImage(ctx, boardSlot[i], x, yOffset+6, itemW, itemH);
 		}
+		
 	}
+}
 
-	if (makerMode == "Melodie")	// Draw the staff, centered at the height of the upper navigation arrows
+function drawStaff ( ctx, layout, itemH )
+{
+    var clearEdge      = layout.edge;
+    var i, yyOffset    = layout.slot.extraY;
+    var staffLineSpace = layout.staffSpace;
+	var staffIconSize  = layout.iconSize;
+
+	if (makerMode == "Melodie")		// Draw the staff, centered at the height of the upper navigation arrows but the slot boxes below the staff
 	{
-		// First, artifically erase the top line of the Slot rectangle by overwriting it in white
+		// First, artifically erase the top line of the Slot rectangle by overwriting it in white (TODO)
+		ctx.save();
 		ctx.lineWidth = 4; ctx.strokeStyle = "white";
-		ctx.strokeRect( 0, yyOffset + (boardDivider - itemH) / 2, boardWidth, 2);
+		ctx.strokeRect( 0, yyOffset + (boardHeight*boardAlignTop - itemH/2), boardWidth, 2);
+		ctx.restore();
 
 		ctx.beginPath();
 		ctx.lineWidth = 2; ctx.strokeStyle = "black";
 
 		for (i = 0; i < nrOfStaffLines; i++)
 		{
-			var staffY = boardHeight * 0.25 + (2 - i) * staffLineSpace; // Fixed five-line positions, from bottom upward
+			var staffY = layout.staff.centerY + (2-i) * staffLineSpace;		// Fixed five-line positions, from bottom upward
 			ctx.moveTo( 2*clearEdge, staffY );
 			ctx.lineTo( boardWidth - 2*clearEdge, staffY );
 		}
@@ -285,60 +390,72 @@ function drawBoard ()
 		var staffIcon = document.getElementById("StaffLinesIcon");
 		if (staffIcon.complete && staffIcon.naturalWidth > 0)
 		{
-			ctx.drawImage(staffIcon, boardWidth-staffIconSize, boardHeight*0.25-2*staffLineSpace, staffIconSize, staffIconSize);
+			ctx.save();
+			ctx.filter = "grayscale(1) brightness(0) invert(0.75)";
+			ctx.drawImage(staffIcon, boardWidth-staffIconSize, layout.staff.iconY, staffIconSize, staffIconSize);
+			ctx.restore();
 		}
 		
 		// Draw the selected clef at the beginning of the staff, unless "None" is selected
-		var clefImage = document.getElementById(["ClefG", "ClefF", "ClefC", "ClefP", "ClefDo"][clefIndex-1]);
-
-		if (clefIndex > 0 && clefImage.complete && clefImage.naturalWidth > 0)
+		var settings  = clefs[clefIndex-1];
+		var clefImage = settings && document.getElementById(settings.id);
+		
+		if (clefImage && clefImage.complete && clefImage.naturalWidth > 0)
 		{
-			var settings  = clefPosition[clefIndex-1];
-			var clefWidth = settings.height * clefImage.naturalWidth / clefImage.naturalHeight;
+			// Preserve each clef's image aspect ratio.
 
-			ctx.drawImage( clefImage, settings.x, boardHeight * settings.cY - settings.height / 2, clefWidth, settings.height );
+			var clefHeight = settings.height * layout.factors.y;
+            var clefWidth = clefHeight * clefImage.naturalWidth / clefImage.naturalHeight;
+
+            ctx.drawImage(clefImage, settings.x * layout.factors.x,
+                boardHeight * boardAlignTop + (settings.cY - 0.25) * boardHeight * layout.factors.y - clefHeight/2,
+                clefWidth, clefHeight);
 		}
 	}
+}
 
+function drawDivider ( ctx )
+{
+    var layout    = computeLayout();
+    var clearEdge = layout.edge;
 
-//	ctx.lineWidth = "5"; ctx.strokeStyle = "ghostwhite";	// Properties of the divider line
-//	ctx.strokeRect( 0, boardDivider, boardWidth, 1 );		// Draw the top/bottom divider line
-		
+	ctx.save();
+	ctx.lineWidth = 5; ctx.strokeStyle = "ghostwhite";		// Properties of the divider line
+	ctx.strokeRect( 0, boardDivider, boardWidth, 1 );		// Draw the top/bottom divider line
+	ctx.restore();
+}
 
-	width = (boardWidth - 2*clearEdge) / maxNrOfItems;			// Available width per slot, including spacing
+function drawItems ( ctx, layout, itemW, itemH )
+{
+    var clearEdge = layout.edge;
+	var width     = layout.item.width;						// Available width per slot, including spacing
+    var i, x, yOffset;
 
-	for ( i = 0; i < nrOfItems; i++ )											// Draw and fill all visible slots
+	for ( i = 0; i < nrOfItems; i++ )						// Draw and fill all visible slots
 	{
 		if ( i+1 == activeItem )
 		{	// Properties of the Item rectangle, which is selected
-			ctx.lineWidth = "4";  ctx.strokeStyle = "red"; 
+			ctx.lineWidth = 4;  ctx.strokeStyle = "red"; 
 		}
 		else
 		{	// Properties of the Item rectangles, when not selected	 
-			ctx.lineWidth = "1";  ctx.strokeStyle = "black";
+			ctx.lineWidth = 1;  ctx.strokeStyle = "black";
 		}
 
-		xOffset = clearEdge;
-		yOffset = (boardDivider - itemH) / 2;
+		yOffset = layout.item.y - boardDivider;
 
 		// Draw an Item rectangle with sufficient interspace Rect(x,y,w,h)
-		ctx.strokeRect( clearEdge + i * width + xOffset, boardDivider + yOffset, width - 2*clearEdge, itemH );
+		ctx.strokeRect( clearEdge + i * width + clearEdge/2, boardDivider + yOffset, width - clearEdge, itemH );
 
 		// Draw the available item inside the selection rectangle
 		x = clearEdge + i * width + (width - itemW) / 2;
 		drawMakerImage(ctx, i+1, x, boardDivider+yOffset, itemW, itemH);
 	}
-
-	ctx.restore();	// Restore previous context settings, as they where saved at the beginning of this function
-
-	if (debugOn >= 6) { document.getElementById("debuglog").innerHTML = debugLog; }
-	
-	if (helpVisible) { drawHelp(); }
 }
 
 function drawMakerImage ( ctx, item, x, y, w, h )
 {
-	var img = document.getElementById("RitmeImage"+((item>9)?"":"0")+item);
+	var img = makerImages[makerMode][item];
 
 	if ( img && img.complete && img.naturalWidth > 0 )
 	{
@@ -358,83 +475,126 @@ function drawMakerImage ( ctx, item, x, y, w, h )
 
 function drawHelp ()
 {
-	var c         = document.getElementById("myCanvas"); c.focus();
+	myCanvas.focus();
 	var ctx       = myCanvas.getContext("2d");
 
 	boardWidth    = myCanvas.width;			// original horizontal resolution of the background image
 	boardHeight   = myCanvas.height;		// original vertical   resolution of the background image
-	boardDivider  = myCanvas.height/2;		// divides the board in top (spots) and bottom (items)
+	boardDivider  = myCanvas.height*boardAlignDiv;		// divides the board in top (spots) and bottom (items)
 
 	ctx.save();		// Save current context settings, to prevent changes in this function on general settings
 
-	ctx.font      = fontSmall;
+	ctx.font      = scaledFont(fontSmall, responsiveFactors().y);
 	ctx.fillStyle = "black";  ctx.textAlign = "center";  ctx.textBaseline = "middle";
 
-	ctx.fillText( "Selecteer onder een ritme/noot en plaats dat in een vak boven",                 boardWidth/2, boardDivider- 50 );
-	ctx.fillText( "Wis de invulregel met <Enter>, of klik 'X' (bovenaan in de hoeken)",            boardWidth/2, boardDivider- 30 );
-	ctx.fillText( "-/+ verkleint/vergroot het aantal invul vakken boven",                          boardWidth/2, boardDivider-  5 );
-	ctx.fillText( "</> verkleint/vergroot het aantal ritme/noten keuzes onder",                    boardWidth/2, boardDivider+ 15 );
-	ctx.fillText( "Cijfer 1 t/m 9 zet direct het aantal keuzes onder",                             boardWidth/2, boardDivider+ 35 );
-	ctx.fillText( "R/M schakelt tussen Ritme en Melodie modus, of klik bovenaan op "+makerTitle(), boardWidth/2, boardDivider+ 60 );
-	ctx.fillText( "In Melodie modus: <Spatie> = kiest sleutel, 0 = aantal notenbalk lijnen",       boardWidth/2, boardDivider+ 80 );
-	ctx.fillText( '"' + makerTitle() + '"  ' + appVersion,                                         boardWidth/2, boardDivider+105 );
+	ctx.fillText( "Selecteer onder een ritme/noot en plaats dat in een vak boven",               boardWidth/2, boardDivider- 50 );
+	ctx.fillText( "Wis de invulregel met <Enter>, of klik 'X' (bovenaan in de hoeken)",          boardWidth/2, boardDivider- 30 );
+	ctx.fillText( "-/+ verkleint/vergroot het aantal invul vakken boven",                        boardWidth/2, boardDivider-  5 );
+	ctx.fillText( "</> verkleint/vergroot het aantal ritme/noten keuzes onder",                  boardWidth/2, boardDivider+ 15 );
+	ctx.fillText( "Cijfer 1 t/m 9 zet direct het aantal keuzes onder",                           boardWidth/2, boardDivider+ 35 );
+	ctx.fillText( "R/M schakelt tussen Ritme en Melodie modus, of klik bovenaan op "+appTitle(), boardWidth/2, boardDivider+ 60 );
+	ctx.fillText( "In Melodie modus: <Spatie> = kiest sleutel, 0 = aantal notenbalk lijnen",     boardWidth/2, boardDivider+ 80 );
+	ctx.fillText( '"' + appTitle() + '"  ' + appVersion,                                         boardWidth/2, boardDivider+105 );
 	
 	ctx.restore();	// Restore previous context settings, as they where saved at the beginning of this function
 }
 
-// Visualize active clickable regions; lower item hit-testing remains unchanged.
-function drawClickableAreas ()
+function getHitAreas ()
 {
-    var ctx = myCanvas.getContext("2d");
-    var w = boardWidth, h = boardHeight, d = boardDivider;
-    ctx.save();
-    ctx.font = "bold 13px Arial";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "top";
+    var g    = computeLayout();
+	var w    = g.width
+	var h    = g.height;
+	var d    = g.divider;
+    var edge = g.clickSize, hits = [];
 
-    function area(x, y, width, height, color, label)
+    function add(id, x, y, width, height, color, label, key, index)
     {
-        var left = Math.max(0, x), top = Math.max(0, y);
-        var right = Math.min(w, x + width), bottom = Math.min(h, y + height);
-        if (right <= left || bottom <= top) return;
-        ctx.fillStyle = color;
-        ctx.fillRect(left, top, right-left, bottom-top);
-        ctx.strokeStyle = color.replace("0.15", "0.9");
-        ctx.lineWidth = 2;
-        ctx.strokeRect(left+1, top+1, Math.max(0,right-left-2), Math.max(0,bottom-top-2));
-        ctx.fillStyle = "#111";
-        ctx.fillText(label, left+5, top+5);
+        hits.push({ id:id, x:x, y:y, width:width, height:height,
+                    color:color, label:label, key:key, index:index });
     }
 
-    var layout = getSlotLayout();
-    for (var i = 0; i < nrOfSlots; i++)
-    {
-        var left = (i === 0) ? 0 : layout.offset + i * layout.width;
-        var right = (i === nrOfSlots-1) ? w : layout.offset + (i+1) * layout.width;
-        area(left, 0, right-left, d, "rgba(50,130,245,0.15)", "SLOT " + (i+1));
-    }
-
-    // Existing lower-half geometry is intentionally preserved.
-    var itemStep = w / maxNrOfItems;
-    for (var j = 0; j < maxNrOfItems; j++)
-        area(j*itemStep, d, itemStep, h-d,
-             j < nrOfItems ? "rgba(50,190,90,0.15)" : "rgba(140,140,140,0.15)",
-             j < nrOfItems ? "ITEM " + (j+1) : "INACTIEF");
+    var colorOrange = "rgba(245,165, 30,0.15)";		// Orange - More/Less
+	var colorRed    = "rgba(220, 65, 65,0.15)";		// Red    - Erase
+    var colorPurple = "rgba(235, 70,190,0.15)";		// Purple - Clef
+    var colorBlue   = "rgba( 50,130,245,0.15)";		// Blue   - Slots
+	var colorGreen  = "rgba(140,140,140,0.15)";		// Green  - Active items
+	var colorGrey   = "rgba( 50,190, 90,0.15)";		// Grey   - Inactive items
 
     if (makerMode == "Melodie")
     {
-        area(clefClickArea.x, h*0.25-clefClickArea.height/2, clefClickArea.width, clefClickArea.height, "rgba(235,70,190,0.15)", "SLEUTEL / SPATIE");
-        area(w-staffIconSize, h*0.25-2*staffLineSpace, staffIconSize, staffIconSize, "rgba(245,165,30,0.15)", "LIJNEN");
+        add( "staff", w-g.clickSize, g.staff.iconY-(g.clickSize-g.iconSize)/2, g.clickSize, g.clickSize, colorOrange, "LIJNEN", 48);
+        add( "clef", g.clef.clickX, g.clef.clickY, g.clef.clickWidth, g.clef.clickHeight, colorPurple, "SLEUTEL / SPATIE", 32);
     }
 
-    area( w/2-6*clearEdge,                  0, 12*clearEdge, 2*clearEdge, "rgba(245,165,30,0.15)", "TITEL / HELP" );
-    area(               0, h*0.25-4*clearEdge,  2*clearEdge, 8*clearEdge, "rgba(245,165,30,0.15)", "-"            );
-    area( w  -2*clearEdge, h*0.25-4*clearEdge,  2*clearEdge, 8*clearEdge, "rgba(245,165,30,0.15)", "+"            );
-    area(               0, h*0.75-4*clearEdge,  2*clearEdge, 8*clearEdge, "rgba(245,165,30,0.15)", "<"            );
-    area( w  -2*clearEdge, h*0.75-4*clearEdge,  2*clearEdge, 8*clearEdge, "rgba(245,165,30,0.15)", ">"            );
-    area(               0,                  0,  2*clearEdge, 2*clearEdge, "rgba(220, 65,65,0.15)", "WIS"          );
-    area( w  -2*clearEdge,                  0,  2*clearEdge, 2*clearEdge, "rgba(220, 65,65,0.15)", "WIS"          );
+    add( "title",    w/2-6*g.edge,             0, 12*g.edge,   edge, colorOrange, "TITEL / HELP", 63 );
+    add( "minus",               0,    g.top-edge,      edge, 2*edge, colorOrange, "-",            45 );
+    add( "plus",           w-edge,    g.top-edge,      edge, 2*edge, colorOrange, "+",            43 );
+    add( "previous",            0, g.bottom-edge,      edge, 2*edge, colorOrange, "<",            60 );
+    add( "next",           w-edge, g.bottom-edge,      edge, 2*edge, colorOrange, ">",            62 );
+    add( "clear",               0,             0,      edge,   edge, colorRed,    "WIS"              );
+    add( "clear",          w-edge,             0,      edge,   edge, colorRed,    "WIS"              );
 
+    for (var i = 0; i < nrOfSlots; i++)
+    {
+        var left  = (i === 0)           ? 0 : g.slot.offset + i*g.slot.width;
+        var right = (i === nrOfSlots-1) ? w : g.slot.offset + (i+1)*g.slot.width;
+ 
+		add( "slot", left, 0, right-left, d, colorBlue, "SLOT " + (i+1), null, i+1 );
+    }
+	
+    for (var j = 0; j < maxNrOfItems; j++)
+	{
+        add( "item", j*g.item.hitWidth, d, g.item.hitWidth, h-d, (j < nrOfItems ? colorGrey : colorGreen), (j < nrOfItems ? "ITEM " + (j+1) : "INACTIEF"), null, j+1 );
+    }
+	
+	return hits;
+}
+
+function hitAreaAt (x, y)
+{
+    for (var hit of getHitAreas())
+        if ((hit.id == "staff" || hit.id == "clef")
+            ? (x >= hit.x && x <= hit.x+hit.width && y >= hit.y && y <= hit.y+hit.height)
+            : (hit.id == "title")
+            ? (x > hit.x && x < hit.x+hit.width && y >= hit.y && y < hit.y+hit.height)
+            : (hit.id == "clear")
+            ? ((hit.x == 0 ? x >= hit.x : x > hit.x) && x < hit.x+hit.width && y >= hit.y && y < hit.y+hit.height)
+            : (hit.id == "minus" || hit.id == "plus" || hit.id == "previous" || hit.id == "next")
+            ? ((hit.x == 0 ? x >= hit.x : x > hit.x) && x < hit.x+hit.width && y > hit.y && y < hit.y+hit.height)
+            : (hit.id == "item")
+            ? ((hit.index == 1 ? x >= hit.x : x > hit.x) && x <= hit.x+hit.width && y >= hit.y && y < hit.y+hit.height)
+            : (x >= hit.x && x < hit.x+hit.width && y >= hit.y && y < hit.y+hit.height))
+            return hit;
+    return null;
+}
+
+function drawClickableAreas ()
+{
+    var ctx = myCanvas.getContext("2d");
+    var w = boardWidth, h = boardHeight;
+    
+	ctx.save();
+    
+	ctx.font = "bold " + Math.max(scaling.minFontSize, Math.round(13*responsiveFactors().y)) + "px Arial";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+
+	// Draw generic slots first, priority controls last so their colors stay visible.
+    var hits = getHitAreas();
+	
+    for (var hit of hits.slice().reverse())
+    {
+        var left = Math.max(0, hit.x), top = Math.max(0, hit.y);
+        var right = Math.min(w, hit.x+hit.width), bottom = Math.min(h, hit.y+hit.height);
+        if (right <= left || bottom <= top) continue;
+        ctx.fillStyle = hit.color;
+        ctx.fillRect(left, top, right-left, bottom-top);
+        ctx.strokeStyle = hit.color.replace("0.15", "0.9");
+        ctx.lineWidth = 2;
+        ctx.strokeRect(left+1, top+1, Math.max(0,right-left-2), Math.max(0,bottom-top-2));
+        ctx.fillStyle = "#111";
+        ctx.fillText(hit.label, left+5, top+5);
+    }
     ctx.restore();
 }
 
@@ -444,18 +604,18 @@ function userKey( key )
 	if (key == 13 || key == 88 || key == 120) { initBoard(); activeItem = 0 }
 
 	// 'R' (or 'r') activates Ritme Maker
-	if (key == 82 || key == 114) { makerMode = "Melodie"; switchMaker() }
+	if (key == 82 || key == 114) { helpVisible = false; selectMakerMode("Ritme");   return; }
 	// 'M' (or 'm') activates Melodie Maker
-	if (key == 77 || key == 109) { makerMode = "Ritme";   switchMaker() }
+	if (key == 77 || key == 109) { helpVisible = false; selectMakerMode("Melodie"); return; }
 
 	// <Space> to toggle between 3 and 4 slots (in Ritme mode), or select the next clef (in Melodie mode)
-	if (key == 32) { if (makerMode == "Ritme") { nrOfSlots = (nrOfSlots == 4) ? 3 : 4 } else { clefIndex = (clefIndex + 1) % 6 } }
+	if (key == 32) { if (makerMode == "Ritme") { nrOfSlots = (nrOfSlots == 4) ? 3 : 4 } else { clefIndex = (clefIndex + 1) % (clefs.length + 1) } }
 
 	// '0' cycles through staff lines or slots
-	if (key == 48 && makerMode == "Ritme")   { nrOfSlots      = (nrOfSlots      >= 8) ? 2 : nrOfSlots      + 1; }
-	if (key == 48 && makerMode == "Melodie") { nrOfStaffLines = (nrOfStaffLines >= 5) ? 1 : nrOfStaffLines + 1; }
+	if (key == 48 && makerMode == "Ritme")   { nrOfSlots      = (nrOfSlots      >= maxNrOfSlots) ? 2 : nrOfSlots      + 1; }
+	if (key == 48 && makerMode == "Melodie") { nrOfStaffLines = (nrOfStaffLines >= 5           ) ? 1 : nrOfStaffLines + 1; }
 
-	// '-' (or '_') to decrease the number of slots, with hard minimum stop at 1 (at least one slot msust be visible)
+	// '-' (or '_') to decrease the number of slots, with hard minimum stop at 2 (at least two slots must be visible)
 	if (key == 45 || key == 95) { nrOfSlots = Math.max(2, nrOfSlots-1) }
 
 	// '+' (or '=') to increase the number of slots, with hard maximum stop at <maxNrOfSlots> (=8?)
@@ -474,99 +634,74 @@ function userKey( key )
 
 	// '?' to show help screen, otherwise redraw full board
 	if (key == 63 && !helpVisible) { helpVisible = true; } else { helpVisible = false; }; drawBoard();
-	if (key == 47) { drawClickableAreas(); }	// Temporary debug overlay, only when help is visible
+
+	// '/' or '\' to show the clickable areas
+	if (key == 47 || key == 92) { drawClickableAreas(); }	// Temporary debug overlay of clickable areas
 }
 
 function userKeyInput( event )
 {
 	var key = 0;
 
-	if ( event.ctrlKey || event.metaKey || event.altKey ) { return }		// Leave browser shortcuts (e.g. Ctrl '+' zoom) alone
+	if (event.ctrlKey || event.metaKey || event.altKey) { return }		// Leave browser shortcuts (e.g. Ctrl '+' zoom) alone
 
-	if      ( event.key == "Enter"     ) { key = 13 }						// Same codes as the former keypress handling
-	else if ( event.key.length == 1    ) { key = event.key.charCodeAt(0) }	// Printable character: ' ', '0'..'9', '+', '?', ...
-	else    { return }														// Other keys (arrows, Shift, ...) are ignored
+	if      (event.key == "Enter" ) { key = 13 }						// Same codes as the former keypress handling
+	else if (event.key.length == 1) { key = event.key.charCodeAt(0) }	// Printable character: ' ', '0'..'9', '+', '?', ...
+	else    { return }													// Other keys (arrows, Shift, ...) are ignored
 
-	if ( key == 32 ) { event.preventDefault() }								// <Space> must not scroll the page
+	if (key == 32) { event.preventDefault() }							// <Space> must not scroll the page
 
-	if (debugOn >= 6) { debugLog += " '" + key + "'";	document.getElementById("debuglog").innerHTML = debugLog }
+	if (debugOn >= 6) { debugLog += " '" + key + "'"; document.getElementById("debuglog").innerHTML = debugLog }
 
 	userKey( key );
 }
 
 function userInput( event )
 {
-	var x         = event.offsetX;
-	var y         = event.offsetY;
+    var x = event.offsetX, y = event.offsetY;	// Location on the board
+    var hit = hitAreaAt(x, y);
+    var group = 0, index = 0, key = 0xFF;
+ 
 	var debugText = " X" + x + " Y" + y;
-	var group     = 0;
-	var index     = 0;
-	var key       = 0xFF;	// 0xFF indicates normal operation, any other value represents a user input from keyboard
+    if (debugOn >= 1) { document.getElementById("debuglog").innerHTML = debugLog; }
 
-	if (debugOn >= 1) { document.getElementById("debuglog").innerHTML = debugLog; }
-
-	// Clicking the staff line icon cycles through 1 to 5 lines, just like '0'
-	if (makerMode == "Melodie" && x >= boardWidth-staffIconSize && x <= boardWidth &&
-	    y >= boardHeight*0.25-2*staffLineSpace && y <= boardHeight*0.25-2*staffLineSpace+staffIconSize)
-	{ userKey(48); return; }
-
-	// Clicking the clef area cycles through all clefs, just like Space
-	if (makerMode == "Melodie")
-	{
-		var clefClickY = boardHeight*0.25 - clefClickArea.height/2;
-		if ( x >= clefClickArea.x   && x <= clefClickArea.x + clefClickArea.width && y >= clefClickY && y <= clefClickY + clefClickArea.height ) { userKey(32); return; }
-	}
-
-	// Center of the topline (and key '?'): shows the help text until next key or click
-	if ( y < 2*clearEdge            && x > (boardWidth/2     - 6*clearEdge) && x < (boardWidth/2     + 6*clearEdge) ) { key = 63; if (helpVisible) { switchMaker(); return; }}
-
-	// Far left/right of the center of the top half (and key '-'/'+'): decrease/increase Slots
-	if ( x < 2*clearEdge            && y > (boardHeight*0.25 - 4*clearEdge) && y < (boardHeight*0.25 + 4*clearEdge) ) { key = 45 }
-	if ( x > boardWidth-2*clearEdge && y > (boardHeight*0.25 - 4*clearEdge) && y < (boardHeight*0.25 + 4*clearEdge) ) { key = 43 }
-
-	// Far left/right of the center of the bottom half (and key '<'/'>'): decrease/increase items
-	if ( x < 2*clearEdge            && y > (boardHeight*0.75 - 4*clearEdge) && y < (boardHeight*0.75 + 4*clearEdge) ) { key = 60 }
-	if ( x > boardWidth-2*clearEdge && y > (boardHeight*0.75 - 4*clearEdge) && y < (boardHeight*0.75 + 4*clearEdge) ) { key = 62 }
-
-	if ( key != 0xFF )
-	{
-		debugText += " (click2key '" + key + "') "
-	}
-	else if ( y < 2*clearEdge && ( x < 2*clearEdge || x > boardWidth-2*clearEdge ) )
-	{									// Both top corners of the screen mean "Clear Screen"
-		activeItem = 0;	group = 0;
-		initBoard();
-	}
-	else if ( y < boardDivider )		// Upper part of the screen, select one of the Slots
-	{
-		activeSlot = 0; group = 1;
-
-        var layout = getSlotLayout();
-        index = Math.floor((x - layout.offset) / layout.width) + 1;
-		index = Math.max(1, Math.min(nrOfSlots, index));							// Keep index within valid range
-	}
-	else								// Lower part of the screen, select one of the items
-	{
-		activeItem = 0; group = 2;
-		index       = Math.max( 1, Math.ceil( x / ( boardWidth / maxNrOfItems ) ) );
-	}
-
-	if ( group == 1 )
-	{
-		activeSlot = index ;
-		
-		if ( boardSlot[index-1] > 0 ) { boardSlot[index-1] = 0;          }	// If Slot occupied, then empty it
-		else                          {	boardSlot[index-1] = activeItem; }	// ...else fill this spot with item
-	}
-	else if ( group == 2 )
-	{
-		activeItem = ( index <= nrOfItems ) ? index : 0;					// Empty slot: no (invisible) Item selected
-	}
+    if (hit)
+    {
+        if (hit.id == "title" && helpVisible)
+        {
+            selectMakerMode((makerMode == "Ritme") ? "Melodie" : "Ritme");
+            return;
+        }
+        if (hit.key != null)
+        {
+            userKey(hit.key);
+            return;
+        }
+        if (hit.id == "clear")
+        {
+            activeItem = 0;
+            initBoard();
+        }
+        else if (hit.id == "slot")
+        {
+            group = 1;
+            index = hit.index;
+            if (boardSlot[index-1] > 0) { boardSlot[index-1] = 0; }
+            else { boardSlot[index-1] = activeItem; }
+        }
+        else if (hit.id == "item")
+        {
+            group = 2;
+            index = hit.index;
+            activeItem = (index <= nrOfItems) ? index : 0;
+        }
+    }
 	
-	debugText += " G" + group + " I" + index + " S" + activeSlot + " a" + activeItem + " key '" + key + "'" + " boardSlot[] " + boardSlot;
-	if (debugOn >= 1) { document.getElementById("debuglog1").innerHTML = "1) userInput() " + debugText; }
+    debugText += " G" + group + " I" + index + " a" + activeItem + " key '" + key + "'" + " boardSlot[] " + boardSlot;
+    if (debugOn >= 1) { document.getElementById("debuglog1").innerHTML = "1) userInput() " + debugText; }
 
-	if ( key != 0xFF ) { userKey( key ) } else { helpVisible = false; drawBoard(); }
+    helpVisible = false;
+    drawBoard();
 }
 
 </script>
