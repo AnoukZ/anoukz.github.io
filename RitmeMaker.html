@@ -4,7 +4,13 @@
 <head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 	<title>Ritme Maker</title>
 	<meta  name="viewport" content="width=device-width, initial-scale=1.0">
-	<style type="text/css"> body { color: white; background-color: black }</style>
+	<style type="text/css"> 
+		 body               { color: white; background-color: black }
+		.help-popup         { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.25); z-index: 1000; align-items: center; justify-content: center; }
+		.help-popup.visible { display: flex; }
+		.help-content       { position: relative; background: white; color: black; padding: 30px; border-radius: 12px; width: min(600px, 90vw); max-height: 85vh; overflow-y: auto; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3); }
+		.help-close			{ position: absolute; top: 10px; right: 15px; background: transparent; border: none; font-size: 28px; cursor: pointer; }
+	</style>
 </head>
 
 <body>
@@ -45,7 +51,22 @@
 <canvas id="myCanvas" width=1280 height= 800 tabindex=0>
         Sorry, your browser does not support the HTML5 canvas tag.
 </canvas>
-
+<div id="helpPopup" class="help-popup">
+    <div class="help-content">
+        <button id="closeHelp" class="help-close">×</button>
+        <h2>Ritme Maker / Melodie Maker</h2>
+        <p>Selecteer in de onderste helft een ritme of noot en plaats die in een vak op de bovenste helft</p>
+        <ul>
+            <li>Wis de bovenste regel met < Enter >, of klik op 'X' bovenaan in de hoek</li>
+            <li>- / + verkleint/vergroot het aantal invul vakken op de bovenste regel</li>
+            <li>< / > verkleint/vergroot het aantal ritme/noten keuzes op de onderste helft</li>
+            <li>1 t/m 9 zet direct het aantal keuzes op de onderste helft</li>
+            <li>R / M schakelt tussen Ritme en Melodie modus, of klik midden bovenaan op de titel</li>
+            <li>In Melodie modus: < Spatie > = kiest sleutel, 0 = aantal notenbalk lijnen</li>
+            <li>Support van URL params, zoals bv ?debug=4&mode=Melodie&slots=6&items=8</li>
+        </ul>
+    </div>
+</div>
 
 <script>
 "use strict";
@@ -153,6 +174,9 @@ window.onload = function()
 	document.getElementById("StaffLinesIcon").addEventListener("load", drawBoard);
 	myCanvas.addEventListener( "click",   userInput    );	// Mouse/touch clicks on the board
 	myCanvas.addEventListener( "keydown", userKeyInput );	// Keyboard input (replaces deprecated onkeypress)
+
+	document.getElementById("closeHelp").addEventListener("click", hideHelp);
+
 
 	if (debugOn >= 7) logDimensions();
 	
@@ -300,8 +324,9 @@ function drawBoard ()
 	ctx.restore();	// Restore previous context settings, as they where saved at the beginning of this function
 
 	if (debugOn >= 6) { document.getElementById("debuglog").innerHTML = debugLog; }
-	
+
 	if (helpVisible) { drawHelp(); }
+//	if (helpVisible) { showHelp(); }						// TODO: future use of help popup window
 }
 
 function drawHeader ( ctx )									// Drawing sections share the geometry calculated by computeLayout()
@@ -473,6 +498,9 @@ function drawMakerImage ( ctx, item, x, y, w, h )
 	}
 }
 
+function showHelp() { document.getElementById("helpPopup").classList.add   ("visible"); helpVisible = true;  }
+function hideHelp() { document.getElementById("helpPopup").classList.remove("visible"); helpVisible = false; }
+
 function drawHelp ()
 {
 	myCanvas.focus();
@@ -487,14 +515,14 @@ function drawHelp ()
 	ctx.font      = scaledFont(fontSmall, responsiveFactors().y);
 	ctx.fillStyle = "black";  ctx.textAlign = "center";  ctx.textBaseline = "middle";
 
-	ctx.fillText( "Selecteer onder een ritme/noot en plaats dat in een vak boven",               boardWidth/2, boardDivider- 50 );
-	ctx.fillText( "Wis de invulregel met <Enter>, of klik 'X' (bovenaan in de hoeken)",          boardWidth/2, boardDivider- 30 );
-	ctx.fillText( "-/+ verkleint/vergroot het aantal invul vakken boven",                        boardWidth/2, boardDivider-  5 );
-	ctx.fillText( "</> verkleint/vergroot het aantal ritme/noten keuzes onder",                  boardWidth/2, boardDivider+ 15 );
-	ctx.fillText( "Cijfer 1 t/m 9 zet direct het aantal keuzes onder",                           boardWidth/2, boardDivider+ 35 );
-	ctx.fillText( "R/M schakelt tussen Ritme en Melodie modus, of klik bovenaan op "+appTitle(), boardWidth/2, boardDivider+ 60 );
-	ctx.fillText( "In Melodie modus: <Spatie> = kiest sleutel, 0 = aantal notenbalk lijnen",     boardWidth/2, boardDivider+ 80 );
-	ctx.fillText( '"' + appTitle() + '"  ' + appVersion,                                         boardWidth/2, boardDivider+105 );
+	ctx.fillText( "Selecteer onder een ritme/noot en plaats dat in een vak boven",               boardWidth/2, boardDivider-150 );
+	ctx.fillText( "Wis de invulregel met <Enter>, of klik 'X' (bovenaan in de hoeken)",          boardWidth/2, boardDivider-130 );
+	ctx.fillText( "-/+ verkleint/vergroot het aantal invul vakken boven",                        boardWidth/2, boardDivider-105 );
+	ctx.fillText( "</> verkleint/vergroot het aantal ritme/noten keuzes onder",                  boardWidth/2, boardDivider- 80 );
+	ctx.fillText( "Cijfer 1 t/m 9 zet direct het aantal keuzes onder",                           boardWidth/2, boardDivider- 60 );
+	ctx.fillText( "R/M schakelt tussen Ritme en Melodie modus, of klik bovenaan op "+appTitle(), boardWidth/2, boardDivider- 30 );
+	ctx.fillText( "In Melodie modus: <Spatie> = kiest sleutel, 0 = aantal notenbalk lijnen",     boardWidth/2, boardDivider- 10 );
+	ctx.fillText( '"' + appTitle() + '"  ' + appVersion,                                         boardWidth/2, boardDivider+ 20 );
 	
 	ctx.restore();	// Restore previous context settings, as they where saved at the beginning of this function
 }
@@ -633,7 +661,7 @@ function userKey( key )
 	if (debugOn >= 2) { document.getElementById("debuglog2").innerHTML = "2) userKey( '" + key + "' ) max#S " + maxNrOfSlots + " #S " + nrOfSlots + " max#I " + maxNrOfItems + " #I " + nrOfItems }
 
 	// '?' to show help screen, otherwise redraw full board
-	if (key == 63 && !helpVisible) { helpVisible = true; } else { helpVisible = false; }; drawBoard();
+	if (key == 63 && !helpVisible) { helpVisible = true; } else { helpVisible = false; }; drawBoard();		// TODO: future use of Help popup window
 
 	// '/' or '\' to show the clickable areas
 	if (key == 47 || key == 92) { drawClickableAreas(); }	// Temporary debug overlay of clickable areas
