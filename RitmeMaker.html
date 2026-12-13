@@ -14,7 +14,7 @@
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261212g)</i></small>
+<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261213b)</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 
@@ -75,7 +75,7 @@
 // *** GLOBALS ****************************************
 // ****************************************************
 
-var appVersion      = "(December 2026; v261212g)";	// Single location for the version text (also shown in help)
+var appVersion      = "(December 2026; v261213b)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker (or set via url param ?mode=Melodie)
 var helpVisible     = false;						// Show visible help text on startup
 
@@ -95,7 +95,7 @@ var scaling = {
     referenceWidth     : 1280,
 	referenceHeight    :  800,
     horizontalThreshold:  600,
-	verticalThreshold  :  500,
+	verticalThreshold  :  550,
     minFontSize        :   12,
 	minClickSize       :   40
 };
@@ -112,6 +112,21 @@ var fontLarge       = "            60px Comic Sans MS";
 // <boardSlot> is an aray that contains <maxNrOfSlots> at the top of the screen
 // On every index it contains either 0, which means a spot is empty, or the <activeItem>
 var boardSlot       = [];
+var boardTone       = [];							// Vertical melody position for each upper slot (0 = below bottom line)
+var activeNotePointer = null;						// Active pointer while placing a melody note
+var suppressNoteClick = false;						// Prevent the following click from placing it again
+var noteAnchor      = [								// Individual notehead anchors (fractions of each PNG image)
+						{ x: 0.50, y: 0.82 },		// Melodie01
+						{ x: 0.50, y: 0.81 },		// Melodie02
+						{ x: 0.50, y: 0.80 },		// Melodie03
+						{ x: 0.50, y: 0.80 },		// Melodie04
+						{ x: 0.50, y: 0.79 },		// Melodie05
+						{ x: 0.50, y: 0.85 },		// Melodie06
+						{ x: 0.50, y: 0.85 },		// Melodie07
+						{ x: 0.50, y: 0.85 },		// Melodie08
+						{ x: 0.50, y: 0.85 },		// Melodie09
+						{ x: 0.50, y: 0.85 }		// Melodie10
+					  ];
 
 var maxNrOfSlots    = 8;							// Max number of slots (areas where an object can be placed) at the top half of the screen
 var nrOfSlots       = 4;							// Number of displayed/selectable slots (or set via url param ?slots=#)
@@ -172,8 +187,12 @@ window.onload = function()
 	}
 
 	document.getElementById("StaffLinesIcon").addEventListener("load", drawBoard);
-	myCanvas.addEventListener( "click",   userInput    );	// Mouse/touch clicks on the board
-	myCanvas.addEventListener( "keydown", userKeyInput );	// Keyboard input (replaces deprecated onkeypress)
+	myCanvas.addEventListener( "pointerdown",   notePointerDown );
+	myCanvas.addEventListener( "pointermove",   notePointerMove );
+	myCanvas.addEventListener( "pointerup",     notePointerEnd  );
+	myCanvas.addEventListener( "pointercancel", notePointerEnd  );
+	myCanvas.addEventListener( "click",         userInput       );		// Mouse/touch clicks on the board
+	myCanvas.addEventListener( "keydown",       userKeyInput    );		// Keyboard input (replaces deprecated onkeypress)
 
 	document.getElementById("closeHelp").addEventListener("click", hideHelp);
 
@@ -225,7 +244,7 @@ function initBoard ()
 	if (debugOn >= 6) { debugLog += " initBoard()"; document.getElementById("debuglog").innerHTML = debugLog; }
 
 	boardSlot = []; // Clear the board by setting 'item index' to 0 for each slot
-	for ( var i = 0; i < maxNrOfSlots ; i++ ) { boardSlot[i] = 0 }
+	for ( var i = 0; i < maxNrOfSlots ; i++ ) { boardSlot[i] = 0; boardTone[i] = 0; }
 }
 
 function responsiveFactors ()			// Scale each axis only below its configured threshold.
@@ -292,6 +311,8 @@ function getSlotLayout ()				// Keep the existing API until the later rendering 
 function drawBoard ()
 {
 	myCanvas.focus();
+    myCanvas.style.touchAction = (makerMode == "Melodie") ? "none" : "auto";
+
 	var ctx   = myCanvas.getContext("2d");
 	var width = 0;
 	var i, x, yOffset;
@@ -315,11 +336,12 @@ function drawBoard ()
 
 	ctx.save();		// Save current context settings, to prevent changes in this function on general settings
 
-	drawHeader (ctx);
-	drawDivider(ctx);
-	drawSlots  (ctx, layout, itemW, itemH);
-	drawStaff  (ctx, layout, itemH);
-	drawItems  (ctx, layout, itemW, itemH);
+	drawHeader ( ctx );
+	drawDivider( ctx );
+	drawSlots  ( ctx, layout, itemW, itemH );
+	drawStaff  ( ctx, layout,        itemH );
+	drawNotes  ( ctx, layout, itemW, itemH );
+	drawItems  ( ctx, layout, itemW, itemH );
 
 	ctx.restore();	// Restore previous context settings, as they where saved at the beginning of this function
 
@@ -356,6 +378,49 @@ function drawHeader ( ctx )									// Drawing sections share the geometry calcu
 	ctx.textAlign    = "right";  ctx.fillText( ">", boardWidth, boardHeight*boardAlignBtm );	// Write '>' on mid/right of bottom half
 }
 
+function getNoteY ( position, layout )							// Staff positions run from below the bottom line (0) to above the highest visible line.
+{
+    var step = layout.staffSpace / 2;
+    return layout.staff.centerY + 2*layout.staffSpace + step - position*step;
+}
+function getNearestNotePos ( y, layout )
+{
+    var step = layout.staffSpace / 2;
+    if (step <= 0) return 0;
+    var bottom = getNoteY(0, layout);
+    return Math.max(0, Math.min(2*nrOfStaffLines, Math.round((bottom-y)/step)));
+}
+
+function drawNote ( ctx, item, centerX, noteY, w, h )		// Draw an individual melody image so its configured notehead sits on the selected staff position.
+{
+    var img = makerImages.Melodie[item];
+    var anchor = noteAnchor[item-1];
+    if (img && img.complete && img.naturalWidth > 0 && anchor)
+    {
+        var fit = Math.min(w/img.naturalWidth, h/img.naturalHeight);
+        var imageWidth = img.naturalWidth*fit, imageHeight = img.naturalHeight*fit;
+        ctx.drawImage(img, centerX-anchor.x*imageWidth, noteY-anchor.y*imageHeight,
+                      imageWidth, imageHeight);
+    }
+    else
+    {
+        ctx.save();
+        ctx.font = fontMedium; ctx.fillStyle = "red"; ctx.textAlign = "center";
+        ctx.textBaseline = "middle"; ctx.fillText("?"+item, centerX, noteY);
+        ctx.restore();
+    }
+}
+
+function drawNotes ( ctx, layout, itemW, itemH )
+{
+    if (makerMode != "Melodie") return;
+    for (var i = 0; i < nrOfSlots; i++)
+    {
+        if (boardSlot[i] > 0 && boardSlot[i] <= nrOfItems)
+            drawNote( ctx, boardSlot[i], layout.slot.offset+(i+0.5)*layout.slot.width, getNoteY(Math.min(boardTone[i], 2*nrOfStaffLines), layout), itemW, itemH );
+    }
+}
+
 function drawSlots ( ctx, layout, itemW, itemH )
 {
     var clearEdge = layout.edge;
@@ -379,7 +444,8 @@ function drawSlots ( ctx, layout, itemW, itemH )
 		if (boardSlot[i] > 0 && boardSlot[i] <= nrOfItems)
 		{
 			x = xxOffset + i * width + (width - itemW) / 2;
-			drawMakerImage(ctx, boardSlot[i], x, yOffset+6, itemW, itemH);
+            if (makerMode == "Ritme")
+                drawMakerImage( ctx, boardSlot[i], x, yOffset+6, itemW, itemH );
 		}
 		
 	}
@@ -684,8 +750,47 @@ function userKeyInput( event )
 	userKey( key );
 }
 
+function notePointerDown ( event )		// Place a melody note on pointer down, then snap vertically until released
+{
+    if (makerMode != "Melodie" || activeNotePointer) return;
+    var hit = hitAreaAt(event.offsetX, event.offsetY);
+    if (!hit || hit.id != "slot" || boardSlot[hit.index-1] > 0 || activeItem <= 0) return;
+
+    activeNotePointer = { id: event.pointerId, slot: hit.index-1 };
+    boardSlot[activeNotePointer.slot] = activeItem;
+    boardTone[activeNotePointer.slot] = getNearestNotePos(event.offsetY, computeLayout());
+    myCanvas.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    helpVisible = false;
+    drawBoard();
+}
+
+function notePointerMove ( event )		// Drag a melody note on pointer down/move, then snap vertically until released
+{
+    if (!activeNotePointer || event.pointerId != activeNotePointer.id) return;
+    var rect = myCanvas.getBoundingClientRect();
+    var y = (event.clientY - rect.top) * boardHeight / rect.height;
+    var position = getNearestNotePos(y, computeLayout());
+    if (boardTone[activeNotePointer.slot] != position)
+    {
+        boardTone[activeNotePointer.slot] = position;
+        drawBoard();
+    }
+}
+function notePointerEnd ( event )		// Fix a melody note on pointer release/cancel
+{
+    if (!activeNotePointer || event.pointerId != activeNotePointer.id) return;
+    notePointerMove(event);
+    activeNotePointer = null;
+    suppressNoteClick = true;
+    if (myCanvas.hasPointerCapture(event.pointerId)) myCanvas.releasePointerCapture(event.pointerId);
+    // A cancelled touch may not generate a click; do not suppress a later unrelated click.
+    setTimeout(function() { suppressNoteClick = false; }, 500);
+}
 function userInput( event )
 {
+    if (suppressNoteClick) { suppressNoteClick = false; return; }
+
     var x = event.offsetX, y = event.offsetY;	// Location on the board
     var hit = hitAreaAt(x, y);
     var group = 0, index = 0, key = 0xFF;
@@ -695,17 +800,16 @@ function userInput( event )
 
     if (hit)
     {
-        if (hit.id == "title" && helpVisible)
-        {
-            selectMakerMode((makerMode == "Ritme") ? "Melodie" : "Ritme");
-            return;
-        }
         if (hit.key != null)
         {
             userKey(hit.key);
             return;
         }
-        if (hit.id == "clear")
+        if (hit.id == "title" && helpVisible)
+        {
+            selectMakerMode((makerMode == "Ritme") ? "Melodie" : "Ritme");
+        }
+        else if (hit.id == "clear")
         {
             activeItem = 0;
             initBoard();
@@ -714,8 +818,12 @@ function userInput( event )
         {
             group = 1;
             index = hit.index;
-            if (boardSlot[index-1] > 0) { boardSlot[index-1] = 0; }
-            else { boardSlot[index-1] = activeItem; }
+            if (boardSlot[index-1] > 0) { boardSlot[index-1] = 0; boardTone[index-1] = 0; }
+            else if (activeItem > 0)
+            {
+				boardSlot[index-1] = activeItem;
+				if (makerMode == "Melodie") { boardTone[index-1] = getNearestNotePos(y, computeLayout()); }
+			}
         }
         else if (hit.id == "item")
         {
