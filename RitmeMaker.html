@@ -14,7 +14,7 @@
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261213e)</i></small>
+<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261213g)</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 
@@ -75,7 +75,7 @@
 // *** GLOBALS ****************************************
 // ****************************************************
 
-var appVersion      = "(December 2026; v261213e)";	// Single location for the version text (also shown in help)
+var appVersion      = "(December 2026; v261213g)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker (or set via url param ?mode=Melodie)
 var helpVisible     = false;						// Show visible help text on startup
 
@@ -91,8 +91,7 @@ var boardAlignDiv   = 0.70;							// Divider as fraction of canvas height
 var boardAlignBtm   = 0.85;							// Lower vertical alignment
 var boardDivider    = boardHeight*boardAlignDiv;	// divides the board in top (spots) and bottom (items)
 
-var canvasSettings  = { maxDpr: 2 };				// Maximum physical pixels per CSS pixel
-
+var canvasSettings = { maxDpr: 2 }; // Maximum physical pixels per CSS pixel
 var scaling = {
     referenceWidth     : 1280,
 	referenceHeight    :  800,
@@ -118,16 +117,16 @@ var boardTone       = [];							// Vertical melody position for each upper slot 
 var activeNotePointer = null;						// Active pointer while placing a melody note
 var suppressNoteClick = false;						// Prevent the following click from placing it again
 var noteAnchor      = [								// Individual notehead anchors (fractions of each PNG image)
-						{ x: 0.50, y: 0.82 },		// Melodie01
-						{ x: 0.50, y: 0.81 },		// Melodie02
-						{ x: 0.50, y: 0.80 },		// Melodie03
-						{ x: 0.50, y: 0.80 },		// Melodie04
-						{ x: 0.50, y: 0.79 },		// Melodie05
-						{ x: 0.50, y: 0.85 },		// Melodie06
-						{ x: 0.50, y: 0.85 },		// Melodie07
-						{ x: 0.50, y: 0.85 },		// Melodie08
-						{ x: 0.50, y: 0.85 },		// Melodie09
-						{ x: 0.50, y: 0.85 }		// Melodie10
+						{ x: 0.45, y: 0.82 },		// Melodie01
+						{ x: 0.45, y: 0.81 },		// Melodie02
+						{ x: 0.45, y: 0.80 },		// Melodie03
+						{ x: 0.38, y: 0.80 },		// Melodie04
+						{ x: 0.38, y: 0.79 },		// Melodie05
+						{ x: 0.50, y: 0.68 },		// Melodie06
+						{ x: 0.50, y: 0.50 },		// Melodie07
+						{ x: 0.50, y: 0.50 },		// Melodie08
+						{ x: 0.50, y: 0.50 },		// Melodie09
+						{ x: 0.50, y: 0.50 }		// Melodie10
 					  ];
 
 var maxNrOfSlots    = 8;							// Max number of slots (areas where an object can be placed) at the top half of the screen
@@ -143,6 +142,7 @@ var staffIconSize   = 2*clearEdge;					// Size and clickable width of the staff 
 var clefIndex       = 5;							// 0: None, 1: G clef, 2: F clef, 3: C clef 4: P clef 5: Do clef (or set via url param ?clef=#)
 var clefClickArea   = { x: 2*clearEdge, width: 100, height: 350 }	// Clickable area for all clefs
 var clefStartX      = 40;							// Shared horizontal staff reference
+var pointerSettings = { dragThreshold: 6, anchorProximity: 20 }; // Half-width of square notehead hit area
 var activeClefPointer = null;						// Clef drag while pointer is held
 var clefs           = [
     { id: "ClefG",  line: 2, movable: false, height: 310, anchor: { x: 0.260, y: 0.640 } },
@@ -323,21 +323,18 @@ function drawBoard ()
 	var xxOffset, yyOffset;									// xx/yy offset are the extra hor/ver offsets to reserve room for a clef and drop the slot box below the staff
 	var scale, itemW, itemH;								// Scale factor and scaled width/height of an Item image on this screen
 
-	// Layout uses CSS pixels; the backing store uses device pixels.
-	boardWidth  = window.innerWidth  - clearEdge;
+	// Layout uses CSS pixels; backing store uses device pixels.
+	boardWidth = window.innerWidth - clearEdge;
 	boardHeight = window.innerHeight - clearEdge*3;
 	var dpr = Math.min(window.devicePixelRatio || 1, canvasSettings.maxDpr);
-
-	myCanvas.style.width  = boardWidth  + "px";
+	myCanvas.style.width = boardWidth + "px";
 	myCanvas.style.height = boardHeight + "px";
-	myCanvas.width        = Math.round(boardWidth*dpr);
-	myCanvas.height       = Math.round(boardHeight*dpr);
-
-	ctx.setTransform( dpr, 0, 0, dpr, 0, 0 );
+	myCanvas.width = Math.round(boardWidth*dpr);
+	myCanvas.height = Math.round(boardHeight*dpr);
+	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 	ctx.imageSmoothingEnabled = true;
 	ctx.imageSmoothingQuality = "high";
-
-	boardDivider = boardHeight * boardAlignDiv;
+	boardDivider = boardHeight*boardAlignDiv;
 
     var layout   = computeLayout();
     boardDivider = layout.divider;
@@ -710,6 +707,45 @@ function drawClickableAreas ()
         ctx.fillText(hit.label, left+5, top+5);
     }
     ctx.restore();
+    drawNoteAnchors(); // Debug only: show each note's actual PNG anchor in the lower item row
+}
+
+function drawNoteAnchors ()
+{
+    if (makerMode != "Melodie") return;
+
+    var ctx = myCanvas.getContext("2d");
+    var layout = computeLayout();
+    var itemW = layout.image.width, itemH = layout.image.height;
+    var width = layout.item.width;
+
+    ctx.save();
+    ctx.strokeStyle = "red";
+    ctx.lineWidth = 2;
+
+    for (var i = 0; i < nrOfItems; i++)
+    {
+        var img = makerImages.Melodie[i+1];
+        var anchor = noteAnchor[i];
+        if (!img || !img.complete || img.naturalWidth <= 0 || img.naturalHeight <= 0 || !anchor) continue;
+
+        // Use exactly the same aspect-ratio fit and centering as drawMakerImage().
+        var fit = Math.min(itemW/img.naturalWidth, itemH/img.naturalHeight);
+        var imageWidth = img.naturalWidth*fit, imageHeight = img.naturalHeight*fit;
+        var x = layout.edge + i*width + (width-itemW)/2;
+        var imageX = x + (itemW-imageWidth)/2;
+        var imageY = layout.item.y + (itemH-imageHeight)/2;
+        var anchorX = imageX + anchor.x*imageWidth;
+        var anchorY = imageY + anchor.y*imageHeight;
+
+        ctx.beginPath();
+        ctx.moveTo(anchorX-6, anchorY);
+        ctx.lineTo(anchorX+6, anchorY);
+        ctx.moveTo(anchorX, anchorY-6);
+        ctx.lineTo(anchorX, anchorY+6);
+        ctx.stroke();
+    }
+    ctx.restore();
 }
 
 function userKey( key )
@@ -770,70 +806,101 @@ function userKeyInput( event )
 	userKey( key );
 }
 
-function notePointerDown ( event )		// Place a melody note on pointer down, then snap vertically until released
+// Mouse and touch share the same CSS-pixel coordinates, independent of canvas DPR.
+function pointerPosition (event)
+{
+    var rect = myCanvas.getBoundingClientRect();
+    return { x: (event.clientX-rect.left)*boardWidth/rect.width,
+             y: (event.clientY-rect.top)*boardHeight/rect.height };
+}
+function pointerMoved (state, pos)
+{
+    return Math.max(Math.abs(pos.x-state.x), Math.abs(pos.y-state.y)) >= pointerSettings.dragThreshold;
+}
+function notePointerDown (event)
 {
     if (makerMode != "Melodie" || activeNotePointer || activeClefPointer) return;
-    var hit = hitAreaAt(event.offsetX, event.offsetY);
-    if (hit && hit.id == "clef")
+    var pos = pointerPosition(event);
+    var hit = hitAreaAt(pos.x, pos.y);
+    if (!hit) return;
+    if (hit.id == "clef")
     {
-        clefIndex = (clefIndex + 1) % (clefs.length + 1);
-        activeClefPointer = { id: event.pointerId };
-        myCanvas.setPointerCapture(event.pointerId);
-        event.preventDefault();
-        helpVisible = false;
-        drawBoard();
-        return;
+        activeClefPointer = { id: event.pointerId, x: pos.x, y: pos.y, dragging: false };
     }
-    if (!hit || hit.id != "slot" || boardSlot[hit.index-1] > 0 || activeItem <= 0) return;
-
-    activeNotePointer = { id: event.pointerId, slot: hit.index-1 };
-    boardSlot[activeNotePointer.slot] = activeItem;
-    boardTone[activeNotePointer.slot] = getNearestLinePos(event.offsetY, computeLayout());
+    else if (hit.id == "slot")
+    {
+        var slot = hit.index-1;
+        if (boardSlot[slot] > 0)
+        {
+            var layout = computeLayout();
+            var anchorX = layout.slot.offset + (slot+0.5)*layout.slot.width;
+            var anchorY = getLineY(Math.min(boardTone[slot],2*nrOfStaffLines),layout);
+            var near = Math.abs(pos.x-anchorX) <= pointerSettings.anchorProximity &&
+                       Math.abs(pos.y-anchorY) <= pointerSettings.anchorProximity;
+            activeNotePointer = { id:event.pointerId, slot:slot, x:pos.x, y:pos.y,
+                                  existing:true, near:near, dragging:false };
+        }
+        else if (activeItem > 0)
+        {
+            boardSlot[slot] = activeItem;
+            boardTone[slot] = getNearestLinePos(pos.y, computeLayout());
+            activeNotePointer = { id:event.pointerId, slot:slot, x:pos.x, y:pos.y,
+                                  existing:false, near:true, dragging:true };
+            helpVisible = false;
+            drawBoard();
+        }
+        else return;
+    }
+    else return;
     myCanvas.setPointerCapture(event.pointerId);
     event.preventDefault();
-    helpVisible = false;
-    drawBoard();
 }
-
-function notePointerMove ( event )		// Drag a melody note or movable clef
+function notePointerMove (event)
 {
-    if (activeClefPointer && event.pointerId == activeClefPointer.id)
+    var state = activeClefPointer && activeClefPointer.id == event.pointerId ? activeClefPointer :
+                activeNotePointer && activeNotePointer.id == event.pointerId ? activeNotePointer : null;
+    if (!state) return;
+    var pos = pointerPosition(event);
+    if (!state.dragging && pointerMoved(state,pos)) state.dragging = true;
+    if (!state.dragging) return;
+    if (state == activeClefPointer)
     {
         var settings = clefs[clefIndex-1];
         if (!settings || !settings.movable) return;
-        var rect = myCanvas.getBoundingClientRect();
-        var y = (event.clientY - rect.top) * boardHeight / rect.height;
-        var line = getNearestLinePos(y, computeLayout(), "clef");
+        var line = getNearestLinePos(pos.y,computeLayout(),"clef");
         if (settings.line != line) { settings.line = line; drawBoard(); }
-        return;
     }
-    if (!activeNotePointer || event.pointerId != activeNotePointer.id) return;
-    var rect = myCanvas.getBoundingClientRect();
-    var y = (event.clientY - rect.top) * boardHeight / rect.height;
-    var position = getNearestLinePos(y, computeLayout());
-    if (boardTone[activeNotePointer.slot] != position)
+    else if (state.near)
     {
-        boardTone[activeNotePointer.slot] = position;
-        drawBoard();
+        var tone = getNearestLinePos(pos.y,computeLayout());
+        if (boardTone[state.slot] != tone) { boardTone[state.slot] = tone; drawBoard(); }
     }
 }
-function notePointerEnd ( event )		// Fix a melody note or clef on pointer release/cancel
+function notePointerEnd (event)
 {
-    if (activeClefPointer && event.pointerId == activeClefPointer.id)
+    var clef = activeClefPointer && activeClefPointer.id == event.pointerId;
+    var state = clef ? activeClefPointer :
+                activeNotePointer && activeNotePointer.id == event.pointerId ? activeNotePointer : null;
+    if (!state) return;
+    if (event.type != "pointercancel") notePointerMove(event);
+    if (clef)
     {
-        notePointerMove(event);
+        if (!state.dragging) clefIndex = (clefIndex+1) % (clefs.length+1);
         activeClefPointer = null;
-        suppressNoteClick = true;
-        if (myCanvas.hasPointerCapture(event.pointerId)) myCanvas.releasePointerCapture(event.pointerId);
-        setTimeout(function() { suppressNoteClick = false; }, 500);
-        return;
+        drawBoard();
     }
-    if (!activeNotePointer || event.pointerId != activeNotePointer.id) return;
-    notePointerMove(event);
-    activeNotePointer = null;
+    else
+    {
+        if (state.existing && (!state.dragging || !state.near))
+        {
+            boardSlot[state.slot] = 0;
+            boardTone[state.slot] = 0;
+            drawBoard();
+        }
+        activeNotePointer = null;
+    }
     suppressNoteClick = true;
     if (myCanvas.hasPointerCapture(event.pointerId)) myCanvas.releasePointerCapture(event.pointerId);
-    // A cancelled touch may not generate a click; do not suppress a later unrelated click.
     setTimeout(function() { suppressNoteClick = false; }, 500);
 }
 function userInput( event )
