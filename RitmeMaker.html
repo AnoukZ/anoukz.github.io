@@ -180,7 +180,7 @@ function flushStats ()
 	while (statsPending.length > 0) { window.goatcounter.count(statsPending.shift()); }
 }
 
-function countItemPlaced ()							// Called when an item (rhythm/note) is placed in a slot
+function countItemPlaced ()										// Called when an item (rhythm/note) is placed in a slot
 {
 	var number = (activeItem < 10 ? "0" : "") + activeItem;
 	countStat(makerMode, makerMode + " " + number + " geplaatst");
@@ -205,8 +205,8 @@ window.onload = function()
 
 	updateMakerLabel();
 
-	countStat("versie-" + appVersion.match(/v\w+/)[0], "Versie " + appVersion.match(/v\w+/)[0]);	// Which version is used
-	countStat("modus-"  + makerMode, makerMode + " Maker gebruikt");							// Start mode (also via ?mode=)
+	countStat("Versie", "Versie " + appVersion.match(/v\w+/)[0]);	// Which version is used
+	countStat("Modus", makerMode + " Maker gebruikt");				// Start mode (also via ?mode=)
 
 	for (var i = 1; i <= maxNrOfItems; i++)
 	{
@@ -264,7 +264,7 @@ function updateMakerLabel ()
 function selectMakerMode ( mode )
 {
 	makerMode = mode;
-	countStat("modus-" + makerMode, makerMode + " Maker gebruikt");
+	countStat("Modus", makerMode + " Maker gebruikt");
 	updateMakerLabel();
 	drawBoard();
 }
@@ -786,7 +786,7 @@ function drawNoteAnchors ()
 function userKey( key )
 {
 	// <Enter>, 'X' (or 'x') to reset the board and clear the screen
-	if (key == 13 || key == 88 || key == 120) { initBoard(); activeItem = 0; countStat("wissen", "Bord gewist"); }
+	if (key == 13 || key == 88 || key == 120) { initBoard(); activeItem = 0; countStat("Wissen", "Bord gewist"); }
 
 	// 'R' (or 'r') activates Ritme Maker
 	if (key == 82 || key == 114) { helpVisible = false; selectMakerMode("Ritme");   return; }
@@ -794,34 +794,34 @@ function userKey( key )
 	if (key == 77 || key == 109) { helpVisible = false; selectMakerMode("Melodie"); return; }
 
 	// <Space> to toggle between 3 and 4 slots (in Ritme mode), or select the next clef (in Melodie mode)
-	if (key == 32) { if (makerMode == "Ritme") { nrOfSlots = (nrOfSlots == 4) ? 3 : 4 } else { clefIndex = (clefIndex + 1) % (clefs.length + 1) }; countStat("sleutel", "Sleutel gekozen") }
+	if (key == 32) { if (makerMode == "Ritme") { nrOfSlots = (nrOfSlots == 4) ? 3 : 4 } else { clefIndex = (clefIndex + 1) % (clefs.length + 1) }; countStat("Sleutel", "Sleutel " + clefIndex + " gekozen") }
 
 	// '0' cycles through staff lines or slots
-	if (key == 48 && makerMode == "Ritme")   { nrOfSlots      = (nrOfSlots      >= maxNrOfSlots) ? 2 : nrOfSlots      + 1; countStat("slots",  "Slots gewijzigd" ) }
-	if (key == 48 && makerMode == "Melodie") { nrOfStaffLines = (nrOfStaffLines >= 5           ) ? 1 : nrOfStaffLines + 1; countStat("lijnen", "Lijnen gewijzigd") }
+	if (key == 48 && makerMode == "Ritme")   { nrOfSlots      = (nrOfSlots      >= maxNrOfSlots) ? 2 : nrOfSlots      + 1; countStat("Slots",  "Slots gewijzigd #"  + nrOfSlots)      }
+	if (key == 48 && makerMode == "Melodie") { nrOfStaffLines = (nrOfStaffLines >= 5           ) ? 1 : nrOfStaffLines + 1; countStat("Lijnen", "Lijnen gewijzigd #" + nrOfStaffLines) }
 
 	// '-' (or '_') to decrease the number of slots, with hard minimum stop at 2 (at least two slots must be visible)
-	if (key == 45 || key == 95) { nrOfSlots = Math.max(2, nrOfSlots-1); countStat("slots", "Slots verlaagd") }
+	if (key == 45 || key == 95) { nrOfSlots = Math.max(2, nrOfSlots-1); countStat("Slots", "Slots verlaagd #" + nrOfSlots) }
 
 	// '+' (or '=') to increase the number of slots, with hard maximum stop at <maxNrOfSlots> (=8?)
-	if (key == 43 || key == 61) { nrOfSlots = Math.min(maxNrOfSlots, nrOfSlots+1); countStat("slots", "Slots verhoogd") }
+	if (key == 43 || key == 61) { nrOfSlots = Math.min(maxNrOfSlots, nrOfSlots+1); countStat("Slots", "Slots verhoogd #" + nrOfSlots) }
 
 	// '1', '2', '3' ... '9' to select the nr of available Items (Rhythm/Note)
-	if (key >= 49 && key <= 48+maxNrOfItems) { nrOfItems = key-48; countStat("items", "Items gewijzigd") }
+	if (key >= 49 && key <= 48+maxNrOfItems) { nrOfItems = key-48; countStat("Items", "Items gewijzigd #" + nrOfItems) }
 
 	// '<' (or ',') to decrease the nr of Items, with hard stop at min
-	if (key == 60 || key == 44) { nrOfItems = (nrOfItems > 1) ? nrOfItems-1 : nrOfItems; countStat("items", "Items verlaagd") }
+	if (key == 60 || key == 44) { nrOfItems = (nrOfItems > 1) ? nrOfItems-1 : nrOfItems; countStat("Items", "Items verlaagd #" + nrOfItems) }
 
 	// '>' or '.' to increase the nr of Items, with hard stop at max
-	if (key == 62 || key == 46) { nrOfItems = (nrOfItems < maxNrOfItems) ? nrOfItems+1 : nrOfItems; countStat("items", "Items verhoogd") }
+	if (key == 62 || key == 46) { nrOfItems = (nrOfItems < maxNrOfItems) ? nrOfItems+1 : nrOfItems; countStat("Items", "Items verhoogd #" + nrOfItems) }
 
 	if (debugOn >= 2) { document.getElementById("debuglog2").innerHTML = "2) userKey( '" + key + "' ) max#S " + maxNrOfSlots + " #S " + nrOfSlots + " max#I " + maxNrOfItems + " #I " + nrOfItems }
 
 	// '?' to show help screen, otherwise redraw full board
-	if (key == 63 && !helpVisible) { helpVisible = true; countStat("help", "Help geopend"); } else { helpVisible = false; }; drawBoard();		// TODO: future use of Help popup window
+	if (key == 63 && !helpVisible) { helpVisible = true; countStat("Help", "Help geopend"); } else { helpVisible = false; }; drawBoard();		// TODO: future use of Help popup window
 
 	// '/' or '\' to show the clickable areas
-	if (key == 47 || key == 92) { drawClickableAreas(); countStat("debug", "Click areas") }	// Temporary debug overlay of clickable areas
+	if (key == 47 || key == 92) { drawClickableAreas(); countStat("Debug", "Klik gebieden getoond") }	// Temporary debug overlay of clickable areas
 }
 
 function userKeyInput( event )
@@ -969,7 +969,7 @@ function userInput( event )
         {
             activeItem = 0;
             initBoard();
-            countStat("wissen", "Bord gewist");
+            countStat("Wissen", "Bord gewist");
         }
         else if (hit.id == "slot")
         {
