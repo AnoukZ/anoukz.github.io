@@ -14,7 +14,7 @@
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261213h)</i></small>
+<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261213i)</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 
@@ -75,7 +75,7 @@
 // *** GLOBALS ****************************************
 // ****************************************************
 
-var appVersion      = "(December 2026; v261213h)";	// Single location for the version text (also shown in help)
+var appVersion      = "(December 2026; v261213i)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker (or set via url param ?mode=Melodie)
 var helpVisible     = false;						// Show visible help text on startup
 
@@ -183,7 +183,7 @@ function flushStats ()
 function countItemPlaced ()							// Called when an item (rhythm/note) is placed in a slot
 {
 	var number = (activeItem < 10 ? "0" : "") + activeItem;
-	countStat(makerMode + "-" + number, makerMode + " " + number + " geplaatst");
+	countStat(makerMode, makerMode + " " + number + " geplaatst");
 }
 
 
@@ -794,26 +794,26 @@ function userKey( key )
 	if (key == 77 || key == 109) { helpVisible = false; selectMakerMode("Melodie"); return; }
 
 	// <Space> to toggle between 3 and 4 slots (in Ritme mode), or select the next clef (in Melodie mode)
-	if (key == 32) { if (makerMode == "Ritme") { nrOfSlots = (nrOfSlots == 4) ? 3 : 4 } else { clefIndex = (clefIndex + 1) % (clefs.length + 1) } }
+	if (key == 32) { if (makerMode == "Ritme") { nrOfSlots = (nrOfSlots == 4) ? 3 : 4 } else { clefIndex = (clefIndex + 1) % (clefs.length + 1) }; countStat("sleutel", "Sleutel gekozen") }
 
 	// '0' cycles through staff lines or slots
-	if (key == 48 && makerMode == "Ritme")   { nrOfSlots      = (nrOfSlots      >= maxNrOfSlots) ? 2 : nrOfSlots      + 1; }
-	if (key == 48 && makerMode == "Melodie") { nrOfStaffLines = (nrOfStaffLines >= 5           ) ? 1 : nrOfStaffLines + 1; }
+	if (key == 48 && makerMode == "Ritme")   { nrOfSlots      = (nrOfSlots      >= maxNrOfSlots) ? 2 : nrOfSlots      + 1; countStat("slots",  "Slots gewijzigd" ) }
+	if (key == 48 && makerMode == "Melodie") { nrOfStaffLines = (nrOfStaffLines >= 5           ) ? 1 : nrOfStaffLines + 1; countStat("lijnen", "Lijnen gewijzigd") }
 
 	// '-' (or '_') to decrease the number of slots, with hard minimum stop at 2 (at least two slots must be visible)
-	if (key == 45 || key == 95) { nrOfSlots = Math.max(2, nrOfSlots-1) }
+	if (key == 45 || key == 95) { nrOfSlots = Math.max(2, nrOfSlots-1); countStat("slots", "Slots verlaagd") }
 
 	// '+' (or '=') to increase the number of slots, with hard maximum stop at <maxNrOfSlots> (=8?)
-	if (key == 43 || key == 61) { nrOfSlots = Math.min(maxNrOfSlots, nrOfSlots+1) }
+	if (key == 43 || key == 61) { nrOfSlots = Math.min(maxNrOfSlots, nrOfSlots+1); countStat("slots", "Slots verhoogd") }
 
 	// '1', '2', '3' ... '9' to select the nr of available Items (Rhythm/Note)
-	if (key >= 49 && key <= 48+maxNrOfItems) { nrOfItems = key-48 }
+	if (key >= 49 && key <= 48+maxNrOfItems) { nrOfItems = key-48; countStat("items", "Items gewijzigd") }
 
 	// '<' (or ',') to decrease the nr of Items, with hard stop at min
-	if (key == 60 || key == 44) { nrOfItems = (nrOfItems > 1) ? nrOfItems-1 : nrOfItems }
+	if (key == 60 || key == 44) { nrOfItems = (nrOfItems > 1) ? nrOfItems-1 : nrOfItems; countStat("items", "Items verlaagd") }
 
 	// '>' or '.' to increase the nr of Items, with hard stop at max
-	if (key == 62 || key == 46) { nrOfItems = (nrOfItems < maxNrOfItems) ? nrOfItems+1 : nrOfItems }
+	if (key == 62 || key == 46) { nrOfItems = (nrOfItems < maxNrOfItems) ? nrOfItems+1 : nrOfItems; countStat("items", "Items verhoogd") }
 
 	if (debugOn >= 2) { document.getElementById("debuglog2").innerHTML = "2) userKey( '" + key + "' ) max#S " + maxNrOfSlots + " #S " + nrOfSlots + " max#I " + maxNrOfItems + " #I " + nrOfItems }
 
@@ -821,7 +821,7 @@ function userKey( key )
 	if (key == 63 && !helpVisible) { helpVisible = true; countStat("help", "Help geopend"); } else { helpVisible = false; }; drawBoard();		// TODO: future use of Help popup window
 
 	// '/' or '\' to show the clickable areas
-	if (key == 47 || key == 92) { drawClickableAreas(); }	// Temporary debug overlay of clickable areas
+	if (key == 47 || key == 92) { drawClickableAreas(); countStat("debug", "Click areas") }	// Temporary debug overlay of clickable areas
 }
 
 function userKeyInput( event )
