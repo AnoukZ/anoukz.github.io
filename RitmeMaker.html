@@ -751,7 +751,7 @@ function drawNoteAnchors ()
 function userKey( key )
 {
 	// <Enter>, 'X' (or 'x') to reset the board and clear the screen
-	if (key == 13 || key == 88 || key == 120) { initBoard(); activeItem = 0 }
+	if (key == 13 || key == 88 || key == 120) { drawClickableAreas(); }	// initBoard(); activeItem = 0 }	// TODO: temporary, to beset to initBoard()
 
 	// 'R' (or 'r') activates Ritme Maker
 	if (key == 82 || key == 114) { helpVisible = false; selectMakerMode("Ritme");   return; }
