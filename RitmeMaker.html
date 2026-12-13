@@ -14,7 +14,7 @@
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261213g)</i></small>
+<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261213h)</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 
@@ -75,7 +75,7 @@
 // *** GLOBALS ****************************************
 // ****************************************************
 
-var appVersion      = "(December 2026; v261213g)";	// Single location for the version text (also shown in help)
+var appVersion      = "(December 2026; v261213h)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker (or set via url param ?mode=Melodie)
 var helpVisible     = false;						// Show visible help text on startup
 
@@ -155,6 +155,37 @@ var clefs           = [
 // Existing image elements are preloaded for both modes; no source swapping is needed.
 var makerImages     = { Ritme: [], Melodie: [] };
 
+// Usage statistics (GoatCounter, no cookies): each event is counted at most once per visit,
+// so the dashboard shows "in how many visits was X used". Local files/localhost are ignored by GoatCounter.
+var statsSent       = {};							// Events already counted during this visit
+var statsPending    = [];							// Events waiting until the GoatCounter script has loaded
+var statsRetry      = null;							// Pending retry timer (script may still be loading)
+var statsTries      = 0;							// Stop retrying after ~30 seconds (e.g. blocked by an ad blocker)
+
+function countStat ( name, title )
+{
+	if (statsSent[name]) return;					// Only once per visit
+	statsSent[name] = true;
+	statsPending.push({ path: name, title: title, event: true });
+	flushStats();
+}
+
+function flushStats ()
+{
+	if (!window.goatcounter || !window.goatcounter.count) 		// Script not loaded (yet), blocked or offline
+	{
+		if (statsPending.length > 0 && !statsRetry && statsTries < 15) { statsTries++; statsRetry = setTimeout(function() { statsRetry = null; flushStats(); }, 2000); }
+		return;
+	}
+	while (statsPending.length > 0) { window.goatcounter.count(statsPending.shift()); }
+}
+
+function countItemPlaced ()							// Called when an item (rhythm/note) is placed in a slot
+{
+	var number = (activeItem < 10 ? "0" : "") + activeItem;
+	countStat(makerMode + "-" + number, makerMode + " " + number + " geplaatst");
+}
+
 
 // ****************************************************
 // *** FUNCTIONS (startup/resize) *********************
@@ -173,6 +204,9 @@ window.onload = function()
 	urlValue = urlParam.get("staff"); if (urlValue !== null && /^\d{1,2}$/.test(urlValue) && urlValue >= 1 && urlValue <= 5)            { nrOfStaffLines = Number(urlValue); }
 
 	updateMakerLabel();
+
+	countStat("versie-" + appVersion.match(/v\w+/)[0], "Versie " + appVersion.match(/v\w+/)[0]);	// Which version is used
+	countStat("modus-"  + makerMode, makerMode + " Maker gebruikt");							// Start mode (also via ?mode=)
 
 	for (var i = 1; i <= maxNrOfItems; i++)
 	{
@@ -230,6 +264,7 @@ function updateMakerLabel ()
 function selectMakerMode ( mode )
 {
 	makerMode = mode;
+	countStat("modus-" + makerMode, makerMode + " Maker gebruikt");
 	updateMakerLabel();
 	drawBoard();
 }
@@ -751,7 +786,7 @@ function drawNoteAnchors ()
 function userKey( key )
 {
 	// <Enter>, 'X' (or 'x') to reset the board and clear the screen
-	if (key == 13 || key == 88 || key == 120) { drawClickableAreas(); }	// initBoard(); activeItem = 0 }	// TODO: temporary, to beset to initBoard()
+	if (key == 13 || key == 88 || key == 120) { initBoard(); activeItem = 0; countStat("wissen", "Bord gewist"); }
 
 	// 'R' (or 'r') activates Ritme Maker
 	if (key == 82 || key == 114) { helpVisible = false; selectMakerMode("Ritme");   return; }
@@ -783,7 +818,7 @@ function userKey( key )
 	if (debugOn >= 2) { document.getElementById("debuglog2").innerHTML = "2) userKey( '" + key + "' ) max#S " + maxNrOfSlots + " #S " + nrOfSlots + " max#I " + maxNrOfItems + " #I " + nrOfItems }
 
 	// '?' to show help screen, otherwise redraw full board
-	if (key == 63 && !helpVisible) { helpVisible = true; } else { helpVisible = false; }; drawBoard();		// TODO: future use of Help popup window
+	if (key == 63 && !helpVisible) { helpVisible = true; countStat("help", "Help geopend"); } else { helpVisible = false; }; drawBoard();		// TODO: future use of Help popup window
 
 	// '/' or '\' to show the clickable areas
 	if (key == 47 || key == 92) { drawClickableAreas(); }	// Temporary debug overlay of clickable areas
@@ -844,6 +879,7 @@ function notePointerDown (event)
         {
             boardSlot[slot] = activeItem;
             boardTone[slot] = getNearestLinePos(pos.y, computeLayout());
+            countItemPlaced();
             activeNotePointer = { id:event.pointerId, slot:slot, x:pos.x, y:pos.y,
                                   existing:false, near:true, dragging:true };
             helpVisible = false;
@@ -933,6 +969,7 @@ function userInput( event )
         {
             activeItem = 0;
             initBoard();
+            countStat("wissen", "Bord gewist");
         }
         else if (hit.id == "slot")
         {
@@ -942,6 +979,7 @@ function userInput( event )
             else if (activeItem > 0)
             {
 				boardSlot[index-1] = activeItem;
+				countItemPlaced();
 				if (makerMode == "Melodie") { boardTone[index-1] = getNearestLinePos(y, computeLayout()); }
 			}
         }
@@ -972,6 +1010,9 @@ function userInput( event )
 <p id="debuglog"></p>
 
 <!-- <address>"Ritme Maker" by Anouk Zwanenberg - HTML programming by Ric Zwanenberg (April 2024)</address> -->
+
+<!-- Usage statistics: GoatCounter (no cookies). Replace JOUWCODE by your own GoatCounter code -->
+<script data-goatcounter="https://ritmemaker.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 
 </body>
 </html>
