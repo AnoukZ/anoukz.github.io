@@ -14,7 +14,7 @@
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261213c)</i></small>
+<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261213d)</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 
@@ -75,7 +75,7 @@
 // *** GLOBALS ****************************************
 // ****************************************************
 
-var appVersion      = "(December 2026; v261213c)";	// Single location for the version text (also shown in help)
+var appVersion      = "(December 2026; v261213d)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker (or set via url param ?mode=Melodie)
 var helpVisible     = false;						// Show visible help text on startup
 
@@ -140,13 +140,15 @@ var staffIconSize   = 2*clearEdge;					// Size and clickable width of the staff 
 
 var clefIndex       = 5;							// 0: None, 1: G clef, 2: F clef, 3: C clef 4: P clef 5: Do clef (or set via url param ?clef=#)
 var clefClickArea   = { x: 2*clearEdge, width: 100, height: 350 }	// Clickable area for all clefs
+var clefStartX      = 40;							// Shared horizontal staff reference
+var activeClefPointer = null;						// Clef drag while pointer is held
 var clefs           = [
-						{ id: "ClefG",  x: -20, cY: 0.26 , height: 310 },	// G clef
-						{ id: "ClefF",  x:  30, cY: 0.223, height: 200 },	// F clef
-						{ id: "ClefC",  x:  15, cY: 0.253, height: 230 },	// C clef
-						{ id: "ClefP",  x:  30, cY: 0.250, height: 150 },	// P clef (percussion/rythm)
-						{ id: "ClefDo", x:  40, cY: 0.250, height: 110 }	// Do clef (singing)
-					  ];
+    { id: "ClefG",  line: 2, movable: false, height: 310, anchor: { x: 0.260, y: 0.640 } },
+    { id: "ClefF",  line: 4, movable: false, height: 200, anchor: { x: 0.150, y: 0.380 } },
+    { id: "ClefC",  line: 3, movable: true,  height: 230, anchor: { x: 0.150, y: 0.485 } },
+    { id: "ClefP",  line: 3, movable: false, height: 150, anchor: { x: 0.100, y: 0.500 } },
+    { id: "ClefDo", line: 3, movable: true,  height: 110, anchor: { x: 0.000, y: 0.500 } }
+];
 
 // Existing image elements are preloaded for both modes; no source swapping is needed.
 var makerImages     = { Ritme: [], Melodie: [] };
@@ -378,17 +380,26 @@ function drawHeader ( ctx )									// Drawing sections share the geometry calcu
 	ctx.textAlign    = "right";  ctx.fillText( ">", boardWidth, boardHeight*boardAlignBtm );	// Write '>' on mid/right of bottom half
 }
 
-function getNoteY ( position, layout )							// Staff positions run from below the bottom line (0) to above the highest visible line.
+// Shared staff geometry: notes use half spaces; clefs use whole staff lines.
+function getLineY ( position, layout, type = "note" )
 {
-    var step = layout.staffSpace / 2;
-    return layout.staff.centerY + 2*layout.staffSpace + step - position*step;
+    var bottomY = layout.staff.centerY + 2*layout.staffSpace;
+    return (type == "clef")
+        ? bottomY - (position-1)*layout.staffSpace
+        : bottomY + layout.staffSpace/2 - position*layout.staffSpace/2;
 }
-function getNearestNotePos ( y, layout )
+function getNearestLinePos ( y, layout, type = "note" )
 {
-    var step = layout.staffSpace / 2;
-    if (step <= 0) return 0;
-    var bottom = getNoteY(0, layout);
-    return Math.max(0, Math.min(2*nrOfStaffLines, Math.round((bottom-y)/step)));
+    var step = layout.staffSpace / ((type == "clef") ? 1 : 2);
+    if (step <= 0) return (type == "clef") ? 1 : 0;
+    var bottomY = layout.staff.centerY + 2*layout.staffSpace;
+    return (type == "clef")
+        ? Math.max(1, Math.min(nrOfStaffLines, Math.round((bottomY-y)/step)+1))
+        : Math.max(0, Math.min(2*nrOfStaffLines, Math.round((bottomY+step-y)/step)));
+}
+function drawAnchoredImage ( ctx, img, anchor, x, y, width, height )
+{
+    ctx.drawImage(img, x-anchor.x*width, y-anchor.y*height, width, height);
 }
 
 function drawNote ( ctx, item, centerX, noteY, w, h )		// Draw an individual melody image so its configured notehead sits on the selected staff position.
@@ -399,8 +410,7 @@ function drawNote ( ctx, item, centerX, noteY, w, h )		// Draw an individual mel
     {
         var fit = Math.min(w/img.naturalWidth, h/img.naturalHeight);
         var imageWidth = img.naturalWidth*fit, imageHeight = img.naturalHeight*fit;
-        ctx.drawImage(img, centerX-anchor.x*imageWidth, noteY-anchor.y*imageHeight,
-                      imageWidth, imageHeight);
+        drawAnchoredImage(ctx, img, anchor, centerX, noteY, imageWidth, imageHeight);
     }
     else
     {
@@ -417,7 +427,7 @@ function drawNotes ( ctx, layout, itemW, itemH )
     for (var i = 0; i < nrOfSlots; i++)
     {
         if (boardSlot[i] > 0 && boardSlot[i] <= nrOfItems)
-            drawNote( ctx, boardSlot[i], layout.slot.offset+(i+0.5)*layout.slot.width, getNoteY(Math.min(boardTone[i], 2*nrOfStaffLines), layout), itemW, itemH );
+            drawNote( ctx, boardSlot[i], layout.slot.offset+(i+0.5)*layout.slot.width, getLineY(Math.min(boardTone[i], 2*nrOfStaffLines), layout), itemW, itemH );
     }
 }
 
@@ -498,8 +508,9 @@ function drawStaff ( ctx, layout, itemH )
 			var clefHeight = settings.height * layout.factors.y;
             var clefWidth = clefHeight * clefImage.naturalWidth / clefImage.naturalHeight;
 
-            ctx.drawImage(clefImage, settings.x * layout.factors.x,
-                boardHeight * boardAlignTop + (settings.cY - 0.25) * boardHeight * layout.factors.y - clefHeight/2,
+            drawAnchoredImage(ctx, clefImage, settings.anchor,
+                clefStartX * layout.factors.x,
+                getLineY(Math.min(settings.line, nrOfStaffLines), layout, "clef"),
                 clefWidth, clefHeight);
 		}
 	}
@@ -752,33 +763,62 @@ function userKeyInput( event )
 
 function notePointerDown ( event )		// Place a melody note on pointer down, then snap vertically until released
 {
-    if (makerMode != "Melodie" || activeNotePointer) return;
+    if (makerMode != "Melodie" || activeNotePointer || activeClefPointer) return;
     var hit = hitAreaAt(event.offsetX, event.offsetY);
+    if (hit && hit.id == "clef")
+    {
+        clefIndex = (clefIndex + 1) % (clefs.length + 1);
+        activeClefPointer = { id: event.pointerId };
+        myCanvas.setPointerCapture(event.pointerId);
+        event.preventDefault();
+        helpVisible = false;
+        drawBoard();
+        return;
+    }
     if (!hit || hit.id != "slot" || boardSlot[hit.index-1] > 0 || activeItem <= 0) return;
 
     activeNotePointer = { id: event.pointerId, slot: hit.index-1 };
     boardSlot[activeNotePointer.slot] = activeItem;
-    boardTone[activeNotePointer.slot] = getNearestNotePos(event.offsetY, computeLayout());
+    boardTone[activeNotePointer.slot] = getNearestLinePos(event.offsetY, computeLayout());
     myCanvas.setPointerCapture(event.pointerId);
     event.preventDefault();
     helpVisible = false;
     drawBoard();
 }
 
-function notePointerMove ( event )		// Drag a melody note on pointer down/move, then snap vertically until released
+function notePointerMove ( event )		// Drag a melody note or movable clef
 {
+    if (activeClefPointer && event.pointerId == activeClefPointer.id)
+    {
+        var settings = clefs[clefIndex-1];
+        if (!settings || !settings.movable) return;
+        var rect = myCanvas.getBoundingClientRect();
+        var y = (event.clientY - rect.top) * boardHeight / rect.height;
+        var line = getNearestLinePos(y, computeLayout(), "clef");
+        if (settings.line != line) { settings.line = line; drawBoard(); }
+        return;
+    }
     if (!activeNotePointer || event.pointerId != activeNotePointer.id) return;
     var rect = myCanvas.getBoundingClientRect();
     var y = (event.clientY - rect.top) * boardHeight / rect.height;
-    var position = getNearestNotePos(y, computeLayout());
+    var position = getNearestLinePos(y, computeLayout());
     if (boardTone[activeNotePointer.slot] != position)
     {
         boardTone[activeNotePointer.slot] = position;
         drawBoard();
     }
 }
-function notePointerEnd ( event )		// Fix a melody note on pointer release/cancel
+function notePointerEnd ( event )		// Fix a melody note or clef on pointer release/cancel
 {
+    if (activeClefPointer && event.pointerId == activeClefPointer.id)
+    {
+        notePointerMove(event);
+        activeClefPointer = null;
+        suppressNoteClick = true;
+        if (myCanvas.hasPointerCapture(event.pointerId)) myCanvas.releasePointerCapture(event.pointerId);
+        setTimeout(function() { suppressNoteClick = false; }, 500);
+        return;
+    }
     if (!activeNotePointer || event.pointerId != activeNotePointer.id) return;
     notePointerMove(event);
     activeNotePointer = null;
@@ -826,7 +866,7 @@ function userInput( event )
             else if (activeItem > 0)
             {
 				boardSlot[index-1] = activeItem;
-				if (makerMode == "Melodie") { boardTone[index-1] = getNearestNotePos(y, computeLayout()); }
+				if (makerMode == "Melodie") { boardTone[index-1] = getNearestLinePos(y, computeLayout()); }
 			}
         }
         else if (hit.id == "item")
