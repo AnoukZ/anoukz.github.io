@@ -14,7 +14,7 @@
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261213b)</i></small>
+<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261213c)</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 
@@ -75,7 +75,7 @@
 // *** GLOBALS ****************************************
 // ****************************************************
 
-var appVersion      = "(December 2026; v261213b)";	// Single location for the version text (also shown in help)
+var appVersion      = "(December 2026; v261213c)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker (or set via url param ?mode=Melodie)
 var helpVisible     = false;						// Show visible help text on startup
 
@@ -161,12 +161,12 @@ window.onload = function()
     var urlParam = new URLSearchParams(window.location.search);
 	var urlValue;		    // Optional URL '?' parameters: debug=4&mode=Melodie&slots=6&items=8
 
-	urlValue = urlParam.get("debug"); if (urlValue !== null && /^[0-7]$/.test(urlValue)) { debugOn   = Number(urlValue); }
+	urlValue = urlParam.get("debug"); if (urlValue !== null && /^\d{1,2}$/.test(urlValue)) { debugOn   = Number(urlValue); }
 	urlValue = urlParam.get("mode" ); if (urlValue == "Ritme" || urlValue == "Melodie")  { makerMode = urlValue          }
-	urlValue = urlParam.get("slots"); if (urlValue !== null && /^[0-7]$/.test(urlValue) && urlValue >= 2 && urlValue <= maxNrOfSlots) { nrOfSlots      = Number(urlValue); }
-	urlValue = urlParam.get("items"); if (urlValue !== null && /^[0-7]$/.test(urlValue) && urlValue >= 1 && urlValue <= maxNrOfItems) { nrOfItems      = Number(urlValue); }
-	urlValue = urlParam.get("clef" ); if (urlValue !== null && /^[0-7]$/.test(urlValue) && urlValue >= 0 && urlValue <= clefs.length) { clefIndex      = Number(urlValue); }
-	urlValue = urlParam.get("staff"); if (urlValue !== null && /^[0-7]$/.test(urlValue) && urlValue >= 1 && urlValue <= 5)            { nrOfStaffLines = Number(urlValue); }
+	urlValue = urlParam.get("slots"); if (urlValue !== null && /^\d{1,2}$/.test(urlValue) && urlValue >= 2 && urlValue <= maxNrOfSlots) { nrOfSlots      = Number(urlValue); }
+	urlValue = urlParam.get("items"); if (urlValue !== null && /^\d{1,2}$/.test(urlValue) && urlValue >= 1 && urlValue <= maxNrOfItems) { nrOfItems      = Number(urlValue); }
+	urlValue = urlParam.get("clef" ); if (urlValue !== null && /^\d{1,2}$/.test(urlValue) && urlValue >= 0 && urlValue <= clefs.length) { clefIndex      = Number(urlValue); }
+	urlValue = urlParam.get("staff"); if (urlValue !== null && /^\d{1,2}$/.test(urlValue) && urlValue >= 1 && urlValue <= 5)            { nrOfStaffLines = Number(urlValue); }
 
 	updateMakerLabel();
 
@@ -800,16 +800,20 @@ function userInput( event )
 
     if (hit)
     {
+        if (hit.id == "title" && helpVisible)
+        {
+			helpVisible = false;
+			selectMakerMode((makerMode == "Ritme") ? "Melodie" : "Ritme");
+			return;
+        }
+
         if (hit.key != null)
         {
             userKey(hit.key);
             return;
         }
-        if (hit.id == "title" && helpVisible)
-        {
-            selectMakerMode((makerMode == "Ritme") ? "Melodie" : "Ritme");
-        }
-        else if (hit.id == "clear")
+
+        if (hit.id == "clear")
         {
             activeItem = 0;
             initBoard();
