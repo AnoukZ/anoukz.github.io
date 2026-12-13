@@ -14,7 +14,7 @@
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261213i)</i></small>
+<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261213j)</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 
@@ -75,7 +75,7 @@
 // *** GLOBALS ****************************************
 // ****************************************************
 
-var appVersion      = "(December 2026; v261213i)";	// Single location for the version text (also shown in help)
+var appVersion      = "(December 2026; v261213j)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker (or set via url param ?mode=Melodie)
 var helpVisible     = false;						// Show visible help text on startup
 
@@ -157,14 +157,15 @@ var makerImages     = { Ritme: [], Melodie: [] };
 
 // Usage statistics (GoatCounter, no cookies): each event is counted at most once per visit,
 // so the dashboard shows "in how many visits was X used". Local files/localhost are ignored by GoatCounter.
-var statsSent       = {};							// Events already counted during this visit
-var statsPending    = [];							// Events waiting until the GoatCounter script has loaded
-var statsRetry      = null;							// Pending retry timer (script may still be loading)
-var statsTries      = 0;							// Stop retrying after ~30 seconds (e.g. blocked by an ad blocker)
+var statsUrl        = "https://ritmemaker.goatcounter.com/count";	// Your own GoatCounter address (replace JOUWCODE)
+var statsSent       = {};											// Events already counted during this visit
+var statsPending    = [];											// Events waiting until the GoatCounter script has loaded
+var statsRetry      = null;											// Pending retry timer (script may still be loading)
+var statsTries      = 0;											// Stop retrying after ~30 seconds (e.g. blocked by an ad blocker)
 
 function countStat ( name, title )
 {
-	if (statsSent[name]) return;					// Only once per visit
+	if (statsSent[name]) return;									// Only once per visit
 	statsSent[name] = true;
 	statsPending.push({ path: name, title: title, event: true });
 	flushStats();
@@ -172,7 +173,7 @@ function countStat ( name, title )
 
 function flushStats ()
 {
-	if (!window.goatcounter || !window.goatcounter.count) 		// Script not loaded (yet), blocked or offline
+	if (!window.goatcounter || !window.goatcounter.count) 			// Script not loaded (yet), blocked or offline
 	{
 		if (statsPending.length > 0 && !statsRetry && statsTries < 15) { statsTries++; statsRetry = setTimeout(function() { statsRetry = null; flushStats(); }, 2000); }
 		return;
@@ -180,7 +181,17 @@ function flushStats ()
 	while (statsPending.length > 0) { window.goatcounter.count(statsPending.shift()); }
 }
 
-function countItemPlaced ()										// Called when an item (rhythm/note) is placed in a slot
+function loadStats ()												// Load GoatCounter only after the app has started, so it never delays startup
+{
+	var script = document.createElement("script");
+	script.async = true;
+	script.src   = "https://gc.zgo.at/count.js";
+	script.setAttribute("data-goatcounter", statsUrl);
+	script.addEventListener("load", flushStats);					// Send events that were counted before the script was ready
+	document.body.appendChild(script);
+}
+
+function countItemPlaced ()							// Called when an item (rhythm/note) is placed in a slot
 {
 	var number = (activeItem < 10 ? "0" : "") + activeItem;
 	countStat(makerMode, makerMode + " " + number + " geplaatst");
@@ -239,6 +250,8 @@ window.onload = function()
 	
 	initBoard();
 	drawBoard();
+
+	setTimeout(loadStats, 0);											// Statistics last: the board is already visible
 }
 
 window.onresize = function()
@@ -1010,9 +1023,6 @@ function userInput( event )
 <p id="debuglog"></p>
 
 <!-- <address>"Ritme Maker" by Anouk Zwanenberg - HTML programming by Ric Zwanenberg (April 2024)</address> -->
-
-<!-- Usage statistics: GoatCounter (no cookies). Replace JOUWCODE by your own GoatCounter code -->
-<script data-goatcounter="https://ritmemaker.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 
 </body>
 </html>
