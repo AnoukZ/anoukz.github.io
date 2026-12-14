@@ -14,7 +14,7 @@
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261213j)</i></small>
+<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261214b)</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 
@@ -75,7 +75,7 @@
 // *** GLOBALS ****************************************
 // ****************************************************
 
-var appVersion      = "(December 2026; v261213j)";	// Single location for the version text (also shown in help)
+var appVersion      = "(December 2026; v261214b)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker (or set via url param ?mode=Melodie)
 var helpVisible     = false;						// Show visible help text on startup
 
@@ -91,15 +91,15 @@ var boardAlignDiv   = 0.70;							// Divider as fraction of canvas height
 var boardAlignBtm   = 0.85;							// Lower vertical alignment
 var boardDivider    = boardHeight*boardAlignDiv;	// divides the board in top (spots) and bottom (items)
 
-var canvasSettings = { maxDpr: 2 }; // Maximum physical pixels per CSS pixel
-var scaling = {
-    referenceWidth     : 1280,
-	referenceHeight    :  800,
-    horizontalThreshold:  600,
-	verticalThreshold  :  550,
-    minFontSize        :   12,
-	minClickSize       :   40
-};
+var canvasSettings  = { maxDpr: 2, minWidth: 480, minHeight: 240 }; // Maximum physical pixels per CSS pixel and minimal dimenstions
+var scaling         = {
+						referenceWidth     : 1280,
+						referenceHeight    :  800,
+						horizontalThreshold:  600,
+						verticalThreshold  :  550,
+						minFontSize        :   12,
+						minClickSize       :   40
+					  };
 
 var clearEdge       = 20;							// size of "Clear Screen" area in top left/right corner
 
@@ -138,26 +138,27 @@ var activeItem      = 0;							// Indicates the Item (either a rhythm or a note)
 var nrOfStaffLines  = 5;							// Number of staff lines: 1 through 5 (or set via url param ?staff=#)
 var staffLineSpace  = 50;							// Distance in pixels between adjacent staff lines
 var staffIconSize   = 2*clearEdge;					// Size and clickable width of the staff line control
+var noteSettings    = { referenceStaffSpace: staffLineSpace, scaleFactor: 1.0, maxSlotOverflow: 1.8 }; // Placed notes scale with staff spacing
 
 var clefIndex       = 5;							// 0: None, 1: G clef, 2: F clef, 3: C clef 4: P clef 5: Do clef (or set via url param ?clef=#)
 var clefClickArea   = { x: 2*clearEdge, width: 100, height: 350 }	// Clickable area for all clefs
-var clefStartX      = 40;							// Shared horizontal staff reference
+var clefStartX      = 2*clearEdge;					// Shared horizontal staff reference
 var pointerSettings = { dragThreshold: 6, anchorProximity: 20 }; // Half-width of square notehead hit area
 var activeClefPointer = null;						// Clef drag while pointer is held
 var clefs           = [
-    { id: "ClefG",  line: 2, movable: false, height: 310, anchor: { x: 0.260, y: 0.640 } },
-    { id: "ClefF",  line: 4, movable: false, height: 200, anchor: { x: 0.150, y: 0.380 } },
-    { id: "ClefC",  line: 3, movable: true,  height: 230, anchor: { x: 0.150, y: 0.485 } },
-    { id: "ClefP",  line: 3, movable: false, height: 150, anchor: { x: 0.100, y: 0.500 } },
-    { id: "ClefDo", line: 3, movable: true,  height: 110, anchor: { x: 0.000, y: 0.500 } }
-];
+						{ id: "ClefG",  line: 2, movable: false, height: 310, anchor: { x: 0.260, y: 0.640 } },
+						{ id: "ClefF",  line: 4, movable: false, height: 200, anchor: { x: 0.150, y: 0.380 } },
+						{ id: "ClefC",  line: 3, movable: true,  height: 230, anchor: { x: 0.150, y: 0.485 } },
+						{ id: "ClefP",  line: 3, movable: false, height: 150, anchor: { x: 0.100, y: 0.500 } },
+						{ id: "ClefDo", line: 3, movable: true,  height: 110, anchor: { x: 0.000, y: 0.500 } }
+					  ];
 
 // Existing image elements are preloaded for both modes; no source swapping is needed.
 var makerImages     = { Ritme: [], Melodie: [] };
 
 // Usage statistics (GoatCounter, no cookies): each event is counted at most once per visit,
 // so the dashboard shows "in how many visits was X used". Local files/localhost are ignored by GoatCounter.
-var statsUrl        = "https://ritmemaker.goatcounter.com/count";	// Your own GoatCounter address (replace JOUWCODE)
+var statsUrl        = "https://ritmemaker.goatcounter.com/count";	// Your own GoatCounter address
 var statsSent       = {};											// Events already counted during this visit
 var statsPending    = [];											// Events waiting until the GoatCounter script has loaded
 var statsRetry      = null;											// Pending retry timer (script may still be loading)
@@ -165,8 +166,8 @@ var statsTries      = 0;											// Stop retrying after ~30 seconds (e.g. bloc
 
 function countStat ( name, title )
 {
-	if (statsSent[name]) return;									// Only once per visit
-	statsSent[name] = true;
+//	if (statsSent[name]) return;									// Only once per visit
+//	statsSent[name] = true;
 	statsPending.push({ path: name, title: title, event: true });
 	flushStats();
 }
@@ -282,7 +283,7 @@ function selectMakerMode ( mode )
 	drawBoard();
 }
 
-function logDimensions ()				// log dimensions of board, window and screen size
+function logDimensions ()				// Log dimensions of board, window and screen size
 {
 	debugLog  = "Info:";
 	debugLog += " boardW:"        + boardWidth        + ",H:" + boardHeight
@@ -313,7 +314,7 @@ function scaledFont (font, factor)
     });
 }
 
-function computeLayout ()				// Calculate shared geometry and adaptive dimensions for both modes.
+function computeLayout ()				// Calculate shared geometry and adaptive dimensions for both modes
 {
     var w           = boardWidth;
 	var h           = boardHeight;
@@ -341,6 +342,9 @@ function computeLayout ()				// Calculate shared geometry and adaptive dimension
 								  ), 0.1);
 
     var itemW = itemWidth * scale, itemH = itemHeight * scale;
+    // Placed melody notes scale with staff spacing, independently of the lower item row.
+    // Keep a horizontal limit so notes do not extend into adjacent slots.
+    var noteScale = Math.max(0, Math.min((space / noteSettings.referenceStaffSpace) * noteSettings.scaleFactor, (Math.max(0, slotWidth - edge) * noteSettings.maxSlotOverflow) / itemWidth));
 
     return {
 			width    : w, height: h, divider: divider, top: top, bottom: bottom,
@@ -349,6 +353,7 @@ function computeLayout ()				// Calculate shared geometry and adaptive dimension
 			slot     : { offset: offset, width: slotWidth, y: top-itemH/2, extraY: (makerMode == "Melodie") ? 3*space+itemH/2 : 0 },
 			item     : { width: itemStep, hitWidth: itemHitStep, y: bottom-itemH/2 },
 			image    : { scale: scale, width: itemW, height: itemH },
+            note     : { scale: noteScale, width: itemWidth*noteScale, height: itemHeight*noteScale },
 			staff    : { centerY: top, iconY: top/2-iconSize/2 },
 			clef     : { clickX: clefClickArea.x*factors.x, clickY: top-clefHeight/2, clickWidth: clefWidth, clickHeight: clefHeight }
     };
@@ -372,8 +377,9 @@ function drawBoard ()
 	var scale, itemW, itemH;								// Scale factor and scaled width/height of an Item image on this screen
 
 	// Layout uses CSS pixels; backing store uses device pixels.
-	boardWidth = window.innerWidth - clearEdge;
-	boardHeight = window.innerHeight - clearEdge*3;
+	boardWidth  = Math.max( canvasSettings.minWidth,  window.innerWidth  -   clearEdge );
+	boardHeight = Math.max( canvasSettings.minHeight, window.innerHeight - 3*clearEdge );
+
 	var dpr = Math.min(window.devicePixelRatio || 1, canvasSettings.maxDpr);
 	myCanvas.style.width = boardWidth + "px";
 	myCanvas.style.height = boardHeight + "px";
@@ -483,23 +489,22 @@ function drawNotes ( ctx, layout, itemW, itemH )
     for (var i = 0; i < nrOfSlots; i++)
     {
         if (boardSlot[i] > 0 && boardSlot[i] <= nrOfItems)
-            drawNote( ctx, boardSlot[i], layout.slot.offset+(i+0.5)*layout.slot.width, getLineY(Math.min(boardTone[i], 2*nrOfStaffLines), layout), itemW, itemH );
+            drawNote( ctx, boardSlot[i], layout.slot.offset+(i+0.5)*layout.slot.width, getLineY(Math.min(boardTone[i], 2*nrOfStaffLines), layout), layout.note.width, layout.note.height );
     }
 }
 
 function drawSlots ( ctx, layout, itemW, itemH )
 {
     var clearEdge = layout.edge;
-
     var i, x, yOffset, xxOffset, yyOffset, width;
-	// Draw the slots
-	ctx.lineWidth = 2; ctx.strokeStyle = "gainsboro";						// Properties of the Slot rectangles
 
-	xxOffset = layout.slot.offset;										// Reserve a fixed clef position in Melodie mode
-	yyOffset = layout.slot.extraY;	// Add additional offset in Melodie mode
-	width    = layout.slot.width;										// Shared slot width
+	ctx.lineWidth = 2; ctx.strokeStyle = "gainsboro";	// Properties of the Slot rectangles
 
-	for (i = 0; i < nrOfSlots; i++)											// Draw and fill all visible slots
+	xxOffset = layout.slot.offset;						// Reserve a fixed clef position in Melodie mode
+	yyOffset = layout.slot.extraY;						// Add additional offset in Melodie mode
+	width    = layout.slot.width;						// Shared slot width
+
+	for (i = 0; i < nrOfSlots; i++)						// Draw and fill all visible slots
 	{
 		yOffset = layout.slot.y;
 
@@ -578,7 +583,7 @@ function drawDivider ( ctx )
     var clearEdge = layout.edge;
 
 	ctx.save();
-	ctx.lineWidth = 5; ctx.strokeStyle = "ghostwhite";		// Properties of the divider line
+	ctx.lineWidth = 5; ctx.strokeStyle = "gainsboro";		// Properties of the divider line
 	ctx.strokeRect( 0, boardDivider, boardWidth, 1 );		// Draw the top/bottom divider line
 	ctx.restore();
 }
