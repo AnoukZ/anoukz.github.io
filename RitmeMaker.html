@@ -257,9 +257,10 @@ window.onload = function()
 
 window.onresize = function()
 {
-	if (debugOn >= 7) logDimensions();
+    drawBoard();
+    updateMakerLabel();
 
-	drawBoard();
+	if (debugOn >= 7) logDimensions();
 }
 
 
