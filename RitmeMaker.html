@@ -14,7 +14,7 @@
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261214b)</i></small>
+<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261214c)</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 
@@ -75,7 +75,7 @@
 // *** GLOBALS ****************************************
 // ****************************************************
 
-var appVersion      = "(December 2026; v261214b)";	// Single location for the version text (also shown in help)
+var appVersion      = "(December 2026; v261214c)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker (or set via url param ?mode=Melodie)
 var helpVisible     = false;						// Show visible help text on startup
 
@@ -130,17 +130,17 @@ var noteAnchor      = [								// Individual notehead anchors (fractions of each
 					  ];
 
 var maxNrOfSlots    = 8;							// Max number of slots (areas where an object can be placed) at the top half of the screen
-var nrOfSlots       = 4;							// Number of displayed/selectable slots (or set via url param ?slots=#)
+var nrOfSlots       = 7;							// Number of displayed/selectable slots (or set via url param ?slots=#)
 var maxNrOfItems    = 10;							// Max number of displayable Items (Rhythms/Notes) at the bottom half of the screen
 var nrOfItems       = 1;							// Number of displayed/selectable Items (or set via url param ?items=#)
 var activeItem      = 0;							// Indicates the Item (either a rhythm or a note) that is selected
 
-var nrOfStaffLines  = 5;							// Number of staff lines: 1 through 5 (or set via url param ?staff=#)
+var nrOfStaffLines  = 3;							// Number of staff lines: 1 through 5 (or set via url param ?staff=#)
 var staffLineSpace  = 50;							// Distance in pixels between adjacent staff lines
 var staffIconSize   = 2*clearEdge;					// Size and clickable width of the staff line control
 var noteSettings    = { referenceStaffSpace: staffLineSpace, scaleFactor: 1.0, maxSlotOverflow: 1.8 }; // Placed notes scale with staff spacing
 
-var clefIndex       = 5;							// 0: None, 1: G clef, 2: F clef, 3: C clef 4: P clef 5: Do clef (or set via url param ?clef=#)
+var clefIndex       = 0;							// 0: None, 1: G clef, 2: F clef, 3: C clef 4: P clef 5: Do clef (or set via url param ?clef=#)
 var clefClickArea   = { x: 2*clearEdge, width: 100, height: 350 }	// Clickable area for all clefs
 var clefStartX      = 2*clearEdge;					// Shared horizontal staff reference
 var pointerSettings = { dragThreshold: 6, anchorProximity: 20 }; // Half-width of square notehead hit area
@@ -217,8 +217,8 @@ window.onload = function()
 
 	updateMakerLabel();
 
-	countStat("Versie-" + appVersion.match(/v\w+/)[0], "Versie " + appVersion.match(/v\w+/)[0]);	// Which version is used
-	countStat("Modus-" + makerMode, makerMode + " Maker gebruikt");				// Start mode (also via ?mode=)
+	countStat("Versie", "Versie " + appVersion.match(/v\w+/)[0]);	// Which version is used
+	countStat("Modus", makerMode + " Maker gebruikt");				// Start mode (also via ?mode=)
 
 	for (var i = 1; i <= maxNrOfItems; i++)
 	{
@@ -279,7 +279,7 @@ function updateMakerLabel ()
 function selectMakerMode ( mode )
 {
 	makerMode = mode;
-	countStat("Modus-" + makerMode, makerMode + " Maker gekozen");
+	countStat("Modus", makerMode + " Maker gebruikt");
 	updateMakerLabel();
 	drawBoard();
 }
@@ -811,26 +811,26 @@ function userKey( key )
 	if (key == 77 || key == 109) { helpVisible = false; selectMakerMode("Melodie"); return; }
 
 	// <Space> to toggle between 3 and 4 slots (in Ritme mode), or select the next clef (in Melodie mode)
-	if (key == 32) { if (makerMode == "Ritme") { nrOfSlots = (nrOfSlots == 4) ? 3 : 4 } else { clefIndex = (clefIndex + 1) % (clefs.length + 1) }; countStat("Sleutel-" + clefIndex, "Sleutel " + clefIndex + " gekozen") }
+	if (key == 32) { if (makerMode == "Ritme") { nrOfSlots = (nrOfSlots == 4) ? 3 : 4 } else { clefIndex = (clefIndex + 1) % (clefs.length + 1) }; countStat("Sleutel", "Sleutel " + clefIndex + " gekozen") }
 
 	// '0' cycles through staff lines or slots
-	if (key == 48 && makerMode == "Ritme")   { nrOfSlots      = (nrOfSlots      >= maxNrOfSlots) ? 2 : nrOfSlots      + 1; countStat("Slot-"   + nrOfSlots,      "Slots gewijzigd #"  + nrOfSlots)      }
-	if (key == 48 && makerMode == "Melodie") { nrOfStaffLines = (nrOfStaffLines >= 5           ) ? 1 : nrOfStaffLines + 1; countStat("Lijnen-" + nrOfStaffLines, "Lijnen gewijzigd #" + nrOfStaffLines) }
+	if (key == 48 && makerMode == "Ritme")   { nrOfSlots      = (nrOfSlots      >= maxNrOfSlots) ? 2 : nrOfSlots      + 1; countStat("Slots",  "Slots gewijzigd #"  + nrOfSlots)      }
+	if (key == 48 && makerMode == "Melodie") { nrOfStaffLines = (nrOfStaffLines >= 5           ) ? 1 : nrOfStaffLines + 1; countStat("Lijnen", "Lijnen gewijzigd #" + nrOfStaffLines) }
 
 	// '-' (or '_') to decrease the number of slots, with hard minimum stop at 2 (at least two slots must be visible)
-	if (key == 45 || key == 95) { nrOfSlots = Math.max(2, nrOfSlots-1); countStat("Slots-less#" + nrOfSlots, "Slots verlaagd #" + nrOfSlots) }
+	if (key == 45 || key == 95) { nrOfSlots = Math.max(2, nrOfSlots-1); countStat("Slots", "Slots verlaagd #" + nrOfSlots) }
 
 	// '+' (or '=') to increase the number of slots, with hard maximum stop at <maxNrOfSlots> (=8?)
-	if (key == 43 || key == 61) { nrOfSlots = Math.min(maxNrOfSlots, nrOfSlots+1); countStat("Slots-more#" + nrOfSlots, "Slots verhoogd #" + nrOfSlots) }
+	if (key == 43 || key == 61) { nrOfSlots = Math.min(maxNrOfSlots, nrOfSlots+1); countStat("Slots", "Slots verhoogd #" + nrOfSlots) }
 
 	// '1', '2', '3' ... '9' to select the nr of available Items (Rhythm/Note)
-	if (key >= 49 && key <= 48+maxNrOfItems) { nrOfItems = key-48; countStat("Items-select#" + nrOfItems, "Items gewijzigd #" + nrOfItems) }
+	if (key >= 49 && key <= 48+maxNrOfItems) { nrOfItems = key-48; countStat("Items", "Items gewijzigd #" + nrOfItems) }
 
 	// '<' (or ',') to decrease the nr of Items, with hard stop at min
-	if (key == 60 || key == 44) { nrOfItems = (nrOfItems > 1) ? nrOfItems-1 : nrOfItems; countStat("Items-less#" + nrOfItems, "Items verlaagd #" + nrOfItems) }
+	if (key == 60 || key == 44) { nrOfItems = (nrOfItems > 1) ? nrOfItems-1 : nrOfItems; countStat("Items", "Items verlaagd #" + nrOfItems) }
 
 	// '>' or '.' to increase the nr of Items, with hard stop at max
-	if (key == 62 || key == 46) { nrOfItems = (nrOfItems < maxNrOfItems) ? nrOfItems+1 : nrOfItems; countStat("Items-more#" + nrOfItems, "Items verhoogd #" + nrOfItems) }
+	if (key == 62 || key == 46) { nrOfItems = (nrOfItems < maxNrOfItems) ? nrOfItems+1 : nrOfItems; countStat("Items", "Items verhoogd #" + nrOfItems) }
 
 	if (debugOn >= 2) { document.getElementById("debuglog2").innerHTML = "2) userKey( '" + key + "' ) max#S " + maxNrOfSlots + " #S " + nrOfSlots + " max#I " + maxNrOfItems + " #I " + nrOfItems }
 
