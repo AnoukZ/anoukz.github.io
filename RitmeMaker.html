@@ -14,7 +14,7 @@
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261214c)</i></small>
+<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261214d)</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 
@@ -75,7 +75,7 @@
 // *** GLOBALS ****************************************
 // ****************************************************
 
-var appVersion      = "(December 2026; v261214c)";	// Single location for the version text (also shown in help)
+var appVersion      = "(December 2026; v261214d)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker (or set via url param ?mode=Melodie)
 var helpVisible     = false;						// Show visible help text on startup
 
@@ -141,7 +141,7 @@ var staffIconSize   = 2*clearEdge;					// Size and clickable width of the staff 
 var noteSettings    = { referenceStaffSpace: staffLineSpace, scaleFactor: 1.0, maxSlotOverflow: 1.8 }; // Placed notes scale with staff spacing
 
 var clefIndex       = 0;							// 0: None, 1: G clef, 2: F clef, 3: C clef 4: P clef 5: Do clef (or set via url param ?clef=#)
-var clefClickArea   = { x: 2*clearEdge, width: 100, height: 350 }	// Clickable area for all clefs
+var clefClickArea   = { x: 2*clearEdge, width: 4*clearEdge, height: 4*staffLineSpace }	// Clickable area for all clefs
 var clefStartX      = 2*clearEdge;					// Shared horizontal staff reference
 var pointerSettings = { dragThreshold: 6, anchorProximity: 20 }; // Half-width of square notehead hit area
 var activeClefPointer = null;						// Clef drag while pointer is held
