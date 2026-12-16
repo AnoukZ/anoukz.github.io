@@ -14,7 +14,7 @@
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261214d)</i></small>
+<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261214e)</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 
@@ -46,7 +46,8 @@
 <img    id="ClefP"           width=0 height=0  src="Sleutel-P.png"  alt="Sleutel-P.png missing">
 <img    id="ClefDo"          width=0 height=0  src="Sleutel-Do.png" alt="Sleutel-Do.png missing">
 
-<img    id="StaffLinesIcon"  width=0 height=0  src="Icon-StaffLines.png" alt="Icon-StaffLines.png missing">
+<img    id="StaffIcon"       width=0 height=0  src="Icon-Staff.png" alt="Icon-Staff.png missing">
+<img    id="CleffIcon"       width=0 height=0  src="Icon-Cleff.png" alt="Icon-Cleff.png missing">
 
 <canvas id="myCanvas" width=1280 height= 800 tabindex=0>
         Sorry, your browser does not support the HTML5 canvas tag.
@@ -75,7 +76,7 @@
 // *** GLOBALS ****************************************
 // ****************************************************
 
-var appVersion      = "(December 2026; v261214d)";	// Single location for the version text (also shown in help)
+var appVersion      = "(December 2026; v261214e)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker (or set via url param ?mode=Melodie)
 var helpVisible     = false;						// Show visible help text on startup
 
@@ -91,7 +92,7 @@ var boardAlignDiv   = 0.70;							// Divider as fraction of canvas height
 var boardAlignBtm   = 0.85;							// Lower vertical alignment
 var boardDivider    = boardHeight*boardAlignDiv;	// divides the board in top (spots) and bottom (items)
 
-var canvasSettings  = { maxDpr: 2, minWidth: 480, minHeight: 240 }; // Maximum physical pixels per CSS pixel and minimal dimenstions
+var canvasSettings  = { maxDpr: 2, minWidth: 500, minHeight: 300 }; // Maximum physical pixels per CSS pixel and minimal dimenstions
 var scaling         = {
 						referenceWidth     : 1280,
 						referenceHeight    :  800,
@@ -137,14 +138,11 @@ var activeItem      = 0;							// Indicates the Item (either a rhythm or a note)
 
 var nrOfStaffLines  = 3;							// Number of staff lines: 1 through 5 (or set via url param ?staff=#)
 var staffLineSpace  = 50;							// Distance in pixels between adjacent staff lines
-var staffIconSize   = 2*clearEdge;					// Size and clickable width of the staff line control
 var noteSettings    = { referenceStaffSpace: staffLineSpace, scaleFactor: 1.0, maxSlotOverflow: 1.8 }; // Placed notes scale with staff spacing
 
 var clefIndex       = 0;							// 0: None, 1: G clef, 2: F clef, 3: C clef 4: P clef 5: Do clef (or set via url param ?clef=#)
 var clefClickArea   = { x: 2*clearEdge, width: 4*clearEdge, height: 4*staffLineSpace }	// Clickable area for all clefs
 var clefStartX      = 2*clearEdge;					// Shared horizontal staff reference
-var pointerSettings = { dragThreshold: 6, anchorProximity: 20 }; // Half-width of square notehead hit area
-var activeClefPointer = null;						// Clef drag while pointer is held
 var clefs           = [
 						{ id: "ClefG",  line: 2, movable: false, height: 310, anchor: { x: 0.260, y: 0.640 } },
 						{ id: "ClefF",  line: 4, movable: false, height: 200, anchor: { x: 0.150, y: 0.380 } },
@@ -152,6 +150,8 @@ var clefs           = [
 						{ id: "ClefP",  line: 3, movable: false, height: 150, anchor: { x: 0.100, y: 0.500 } },
 						{ id: "ClefDo", line: 3, movable: true,  height: 110, anchor: { x: 0.000, y: 0.500 } }
 					  ];
+var pointerSettings = { dragThreshold: 6, anchorProximity: 20 }; // Half-width of square notehead hit area
+var activeClefPointer = null;						// Clef drag while pointer is held
 
 // Existing image elements are preloaded for both modes; no source swapping is needed.
 var makerImages     = { Ritme: [], Melodie: [] };
@@ -236,7 +236,9 @@ window.onload = function()
 		document.getElementById(clef.id).addEventListener("load", drawBoard);
 	}
 
-	document.getElementById("StaffLinesIcon").addEventListener("load", drawBoard);
+	document.getElementById("StaffIcon").addEventListener("load", drawBoard);
+	document.getElementById("CleffIcon").addEventListener("load", drawBoard);
+
 	myCanvas.addEventListener( "pointerdown",   notePointerDown );
 	myCanvas.addEventListener( "pointermove",   notePointerMove );
 	myCanvas.addEventListener( "pointerup",     notePointerEnd  );
@@ -322,7 +324,7 @@ function computeLayout ()				// Calculate shared geometry and adaptive dimension
     var factors     = responsiveFactors();
     var edge        = clearEdge * factors.x;
     var space       = staffLineSpace * factors.y;
-    var iconSize    = staffIconSize * Math.min(factors.x, factors.y);
+    var iconSize    = 2*clearEdge * Math.min(factors.x, factors.y);
     var clefWidth   = Math.max(scaling.minClickSize, clefClickArea.width * factors.x);
     var clefHeight  = Math.max(scaling.minClickSize, clefClickArea.height * factors.y);
 	
@@ -526,7 +528,7 @@ function drawStaff ( ctx, layout, itemH )
     var clearEdge      = layout.edge;
     var i, yyOffset    = layout.slot.extraY;
     var staffLineSpace = layout.staffSpace;
-	var staffIconSize  = layout.iconSize;
+	var iconSize       = layout.iconSize;
 
 	if (makerMode == "Melodie")		// Draw the staff, centered at the height of the upper navigation arrows but the slot boxes below the staff
 	{
@@ -547,15 +549,20 @@ function drawStaff ( ctx, layout, itemH )
 		}
 		ctx.stroke();
 		
-		// Staff line control, aligned with the highest of the five staff lines
-		var staffIcon = document.getElementById("StaffLinesIcon");
-		if (staffIcon.complete && staffIcon.naturalWidth > 0)
+		ctx.save();
+		ctx.filter = "grayscale(1) brightness(0) invert(0.75)";				// Set color of the icon to similar grayscale as the text (note: not supported on all platforms)
+
+		var icon = document.getElementById("StaffIcon");					// Staff line control, right aligned with the highest of the five staff lines
+		if (icon.complete && icon.naturalWidth > 0)
 		{
-			ctx.save();
-			ctx.filter = "grayscale(1) brightness(0) invert(0.75)";
-			ctx.drawImage(staffIcon, boardWidth-staffIconSize, layout.staff.iconY, staffIconSize, staffIconSize);
-			ctx.restore();
+			ctx.drawImage(icon, boardWidth-iconSize, layout.staff.iconY, iconSize, iconSize);
 		}
+		var icon = document.getElementById("CleffIcon");					// Cleff selection control, left aligned with the highest of the five staff lines
+		if (icon.complete && icon.naturalWidth > 0)
+		{
+			ctx.drawImage(icon, 0, layout.staff.iconY, iconSize, iconSize);
+		}
+		ctx.restore();
 		
 		// Draw the selected clef at the beginning of the staff, unless "None" is selected
 		var settings  = clefs[clefIndex-1];
@@ -672,24 +679,25 @@ function getHitAreas ()
 
     function add(id, x, y, width, height, color, label, key, index)
     {
-        hits.push({ id:id, x:x, y:y, width:width, height:height,
-                    color:color, label:label, key:key, index:index });
+        hits.push( { id:id, x:x, y:y, width:width, height:height, color:color, label:label, key:key, index:index } );
     }
 
+	var colorYellow = "rgba(245,215, 40,0.15)";		// Yellow - Title, Clef/Staff Icons
     var colorOrange = "rgba(245,165, 30,0.15)";		// Orange - More/Less
 	var colorRed    = "rgba(220, 65, 65,0.15)";		// Red    - Erase
     var colorPurple = "rgba(235, 70,190,0.15)";		// Purple - Clef
     var colorBlue   = "rgba( 50,130,245,0.15)";		// Blue   - Slots
-	var colorGreen  = "rgba(140,140,140,0.15)";		// Green  - Active items
-	var colorGrey   = "rgba( 50,190, 90,0.15)";		// Grey   - Inactive items
+	var colorGreen  = "rgba( 50,190, 90,0.15)";		// Green  - Active items
+	var colorGrey   = "rgba(140,140,140,0.15)";		// Grey   - Inactive items
 
     if (makerMode == "Melodie")
     {
-        add( "staff", w-g.clickSize, g.staff.iconY-(g.clickSize-g.iconSize)/2, g.clickSize, g.clickSize, colorOrange, "LIJNEN", 48);
-        add( "clef", g.clef.clickX, g.clef.clickY, g.clef.clickWidth, g.clef.clickHeight, colorPurple, "SLEUTEL / SPATIE", 32);
+        add( "staffIcon",    w-g.clickSize, g.staff.iconY-(g.clickSize-g.iconSize)/2,  g.clickSize,       g.clickSize,        colorYellow, "LIJNEN",  48 );
+        add( "cleffIcon",                0, g.staff.iconY-(g.clickSize-g.iconSize)/2,  g.clickSize,       g.clickSize,        colorYellow, "SLEUTEL", 32 );
+        add( "clef",         g.clef.clickX, g.clef.clickY,                             g.clef.clickWidth, g.clef.clickHeight, colorPurple, "SLEUTEL / SPATIE", 32 );
     }
 
-    add( "title",    w/2-6*g.edge,             0, 12*g.edge,   edge, colorOrange, "TITEL / HELP", 63 );
+    add( "title",    w/2-6*g.edge,             0, 12*g.edge,   edge, colorYellow, "TITEL / HELP", 63 );
     add( "minus",               0,    g.top-edge,      edge, 2*edge, colorOrange, "-",            45 );
     add( "plus",           w-edge,    g.top-edge,      edge, 2*edge, colorOrange, "+",            43 );
     add( "previous",            0, g.bottom-edge,      edge, 2*edge, colorOrange, "<",            60 );
@@ -707,7 +715,7 @@ function getHitAreas ()
 	
     for (var j = 0; j < maxNrOfItems; j++)
 	{
-        add( "item", j*g.item.hitWidth, d, g.item.hitWidth, h-d, (j < nrOfItems ? colorGrey : colorGreen), (j < nrOfItems ? "ITEM " + (j+1) : "INACTIEF"), null, j+1 );
+        add( "item", j*g.item.hitWidth, d, g.item.hitWidth, h-d, (j < nrOfItems ? colorGreen : colorGrey), (j < nrOfItems ? "ITEM " + (j+1) : "INACTIEF"), null, j+1 );
     }
 	
 	return hits;
@@ -716,7 +724,7 @@ function getHitAreas ()
 function hitAreaAt (x, y)
 {
     for (var hit of getHitAreas())
-        if ((hit.id == "staff" || hit.id == "clef")
+        if ((hit.id == "staffIcon" || hit.id == "cleffIcon" || hit.id == "clef")
             ? (x >= hit.x && x <= hit.x+hit.width && y >= hit.y && y <= hit.y+hit.height)
             : (hit.id == "title")
             ? (x > hit.x && x < hit.x+hit.width && y >= hit.y && y < hit.y+hit.height)
