@@ -692,22 +692,22 @@ function getHitAreas ()
 
     if (makerMode == "Melodie")
     {
-        add( "staffIcon",    w-g.clickSize, g.staff.iconY-(g.clickSize-g.iconSize)/2,  g.clickSize,       g.clickSize,        colorYellow, "LIJNEN",  48 );
-        add( "cleffIcon",                0, g.staff.iconY-(g.clickSize-g.iconSize)/2,  g.clickSize,       g.clickSize,        colorYellow, "SLEUTEL", 32 );
-        add( "clef",         g.clef.clickX, g.clef.clickY,                             g.clef.clickWidth, g.clef.clickHeight, colorPurple, "SLEUTEL / SPATIE", 32 );
+        add( "staffIcon",    w-g.clickSize, g.staff.iconY-(g.clickSize-g.iconSize)/2,  g.clickSize,       g.clickSize,        colorYellow, "LIJNEN",        48 );	// 48 = '0'
+        add( "cleffIcon",                0, g.staff.iconY-(g.clickSize-g.iconSize)/2,  g.clickSize,       g.clickSize,        colorYellow, "SLEUTEL",       32 );	// 32 = <SPACE>
+        add( "clef",         g.clef.clickX, g.clef.clickY,                             g.clef.clickWidth, g.clef.clickHeight, colorPurple, "SLEUTEL SLEPEN"    );	// 32 = <SPACE> removed
     }
 
-    add( "title",    w/2-6*g.edge,             0, 12*g.edge,   edge, colorYellow, "TITEL / HELP", 63 );
-    add( "minus",               0,    g.top-edge,      edge, 2*edge, colorOrange, "-",            45 );
-    add( "plus",           w-edge,    g.top-edge,      edge, 2*edge, colorOrange, "+",            43 );
-    add( "previous",            0, g.bottom-edge,      edge, 2*edge, colorOrange, "<",            60 );
-    add( "next",           w-edge, g.bottom-edge,      edge, 2*edge, colorOrange, ">",            62 );
-    add( "clear",               0,             0,      edge,   edge, colorRed,    "WIS"              );
-    add( "clear",          w-edge,             0,      edge,   edge, colorRed,    "WIS"              );
+    add( "title",    w/2-6*g.edge,             0, 12*g.edge,   edge, colorYellow, "TITEL / HELP", 63 );		// 63 = '?'
+    add( "minus",               0,    g.top-edge,      edge, 2*edge, colorOrange, "-",            45 );		// 45 = '-'
+    add( "plus",           w-edge,    g.top-edge,      edge, 2*edge, colorOrange, "+",            43 );		// 43 = '+'
+    add( "previous",            0, g.bottom-edge,      edge, 2*edge, colorOrange, "<",            60 );		// 60 = '<'
+    add( "next",           w-edge, g.bottom-edge,      edge, 2*edge, colorOrange, ">",            62 );		// 62 = '>'
+    add( "clear",               0,             0,      edge,   edge, colorRed,    "WIS",          88 );		// 88 = 'x'
+    add( "clear",          w-edge,             0,      edge,   edge, colorRed,    "WIS",          88 );		// 88 = 'x'
 
     for (var i = 0; i < nrOfSlots; i++)
     {
-        var left  = (i === 0)           ? 0 : g.slot.offset + i*g.slot.width;
+        var left  = (i === 0)           ? 0 : g.slot.offset +  i   *g.slot.width;
         var right = (i === nrOfSlots-1) ? w : g.slot.offset + (i+1)*g.slot.width;
  
 		add( "slot", left, 0, right-left, d, colorBlue, "SLOT " + (i+1), null, i+1 );
@@ -946,7 +946,7 @@ function notePointerEnd (event)
     if (event.type != "pointercancel") notePointerMove(event);
     if (clef)
     {
-        if (!state.dragging) clefIndex = (clefIndex+1) % (clefs.length+1);
+//      if (!state.dragging) clefIndex = (clefIndex+1) % (clefs.length+1);
         activeClefPointer = null;
         drawBoard();
     }
