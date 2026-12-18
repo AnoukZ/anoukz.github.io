@@ -10,11 +10,21 @@
 		.help-popup.visible { display: flex; }
 		.help-content       { position: relative; background: white; color: black; padding: 30px; border-radius: 12px; width: min(600px, 90vw); max-height: 85vh; overflow-y: auto; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3); }
 		.help-close			{ position: absolute; top: 10px; right: 15px; background: transparent; border: none; font-size: 28px; cursor: pointer; }
+		/* Touch picker for note names (Melodie mode) */
+		.note-picker-backdrop { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.10); touch-action: none; }
+		.note-picker          { position: absolute; z-index: 1001; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+		                        max-width: 95vw; padding: 10px; background: white; border: 2px solid gainsboro; border-radius: 16px;
+		                        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.30); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+		.note-picker button   { min-width: 64px; min-height: 64px; padding: 0 10px; font: 28px "Comic Sans MS", cursive; color: black;
+		                        background: white; border: 2px solid gainsboro; border-radius: 12px; cursor: pointer; touch-action: manipulation; }
+		.note-picker button:active   { background: rgba(50,130,245,0.25); }
+		.note-picker button.current  { background: rgba(245,215, 40,0.35); border-color: rgb(245,215,40); font-weight: bold; }
+		.note-picker button.clear    { color: rgb(220,65,65); }
 	</style>
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261214e)</i></small>
+<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261217b)</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 
@@ -76,7 +86,7 @@
 // *** GLOBALS ****************************************
 // ****************************************************
 
-var appVersion      = "(December 2026; v261214e)";	// Single location for the version text (also shown in help)
+var appVersion      = "(December 2026; v261217b)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker (or set via url param ?mode=Melodie)
 var helpVisible     = false;						// Show visible help text on startup
 
@@ -114,6 +124,11 @@ var fontLarge       = "            60px Comic Sans MS";
 // <boardSlot> is an aray that contains <maxNrOfSlots> at the top of the screen
 // On every index it contains either 0, which means a spot is empty, or the <activeItem>
 var boardSlot       = [];
+var boardText       = [];                         // Optional solfege label per melody slot
+var textSettings    = { options: ["", "do", "re", "mi", "fa", "so", "la", "ti"], doubleClickTime: 350 };
+var pendingTextClick = null;
+var bypassTextClick = false;
+var textSelect      = null;
 var boardTone       = [];							// Vertical melody position for each upper slot (0 = below bottom line)
 var activeNotePointer = null;						// Active pointer while placing a melody note
 var suppressNoteClick = false;						// Prevent the following click from placing it again
@@ -259,6 +274,7 @@ window.onload = function()
 
 window.onresize = function()
 {
+    closeTextSelect();
     drawBoard();
     updateMakerLabel();
 
@@ -297,10 +313,11 @@ function logDimensions ()				// Log dimensions of board, window and screen size
 
 function initBoard ()
 {
+    closeTextSelect();
 	if (debugOn >= 6) { debugLog += " initBoard()"; document.getElementById("debuglog").innerHTML = debugLog; }
 
 	boardSlot = []; // Clear the board by setting 'item index' to 0 for each slot
-	for ( var i = 0; i < maxNrOfSlots ; i++ ) { boardSlot[i] = 0; boardTone[i] = 0; }
+	for ( var i = 0; i < maxNrOfSlots ; i++ ) { boardSlot[i] = 0; boardTone[i] = 0; boardText[i] = ""; }
 }
 
 function responsiveFactors ()			// Scale each axis only below its configured threshold.
@@ -405,6 +422,7 @@ function drawBoard ()
 
 	drawHeader ( ctx );
 	drawDivider( ctx );
+    drawSlotTxt( ctx, layout );
 	drawSlots  ( ctx, layout, itemW, itemH );
 	drawStaff  ( ctx, layout,        itemH );
 	drawNotes  ( ctx, layout, itemW, itemH );
@@ -510,7 +528,23 @@ function drawSlots ( ctx, layout, itemW, itemH )
 		yOffset = layout.slot.y;
 
 		// Draw the slot rectangle
-		ctx.strokeRect( xxOffset + i * width + clearEdge/2, yyOffset + yOffset, width - clearEdge, (makerMode == "Melodie") ? 2*clearEdge : itemH );
+//		ctx.strokeRect( xxOffset + i * width + clearEdge/2, yyOffset + yOffset, width - clearEdge, (makerMode == "Melodie") ? 2*clearEdge : itemH );
+		// Draw the slot: a closed rectangle in Ritme mode, an open-top "U" shape in Melodie mode
+		var sx = xxOffset + i * width + clearEdge/2;	// left
+		var sy = yyOffset + yOffset;					// top
+		var sw = width - clearEdge;						// width
+		var sh = 2*clearEdge;						// height of the text box
+		if (makerMode == "Melodie")
+		{
+			ctx.beginPath();
+			ctx.moveTo( sx,      sy      );				// top-left (no line along the top)
+			ctx.lineTo( sx,      sy + sh );				// left side
+			ctx.lineTo( sx + sw, sy + sh );				// bottom
+			ctx.lineTo( sx + sw, sy      );				// right side
+			ctx.stroke();
+		}
+		else
+			ctx.strokeRect( sx, sy, sw, itemH );
 
 		// Draw the selected item inside the slot
 		if (boardSlot[i] > 0 && boardSlot[i] <= nrOfItems)
@@ -523,6 +557,85 @@ function drawSlots ( ctx, layout, itemW, itemH )
 	}
 }
 
+function textBoxAt(x, y)
+{
+    if (makerMode != "Melodie") return -1;
+    var g = computeLayout();
+    for (var i = 0; i < nrOfSlots; i++) {
+        var left = g.slot.offset + i*g.slot.width + g.edge/2;
+        var top = g.slot.extraY + g.slot.y;
+        if (x >= left && x <= left+g.slot.width-g.edge && y >= top && y <= top+2*g.edge) return i;
+    }
+    return -1;
+}
+function drawSlotTxt(ctx, g)
+{
+    if (makerMode != "Melodie") return;
+    ctx.save();
+	ctx.fillStyle = "black";
+	ctx.font      = scaledFont( fontLarge, g.factors.y );
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+	for (var i = 0; i < nrOfSlots; i++)
+	{
+		if (boardText[i])
+			ctx.fillText(boardText[i], g.slot.offset+(i+0.5)*g.slot.width, g.slot.extraY+g.slot.y+g.edge, Math.max(1,g.slot.width-g.edge-4));
+    }
+    ctx.restore();
+}
+function closeTextSelect()
+{
+    if (textSelect) { textSelect.remove(); textSelect = null; }		// Removes backdrop + picker together
+}
+function openTextSelect(slot)										// Touch-friendly picker: a row of large buttons above the slot
+{
+    closeTextSelect();
+    var g = computeLayout(), rect = myCanvas.getBoundingClientRect();
+
+    // Full-screen backdrop: a tap outside the picker only closes it (it does not reach the board)
+    var backdrop = document.createElement("div");
+    backdrop.className = "note-picker-backdrop";
+    textSelect = backdrop;
+    backdrop.addEventListener("pointerdown", function(e) { if (e.target === backdrop) { e.preventDefault(); closeTextSelect(); myCanvas.focus(); } });
+
+    var picker = document.createElement("div");
+    picker.className = "note-picker";
+    picker.setAttribute("role", "group");
+    picker.setAttribute("aria-label", "Solmisatie voor slot " + (slot+1));
+
+    var current = boardText[slot] || "";
+    textSettings.options.forEach(function(label) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.textContent = label || "\u2715";						// Empty option shown as a red cross (= erase)
+        button.setAttribute("aria-label", label || "leeg");
+        if (!label) button.className = "clear";
+        if (label && label === current) button.classList.add("current");
+        button.addEventListener("click", function(e) {
+            e.stopPropagation();
+            boardText[slot] = label;
+            closeTextSelect(); drawBoard(); myCanvas.focus();
+        });
+        picker.appendChild(button);
+    });
+
+    backdrop.appendChild(picker);
+    document.body.appendChild(backdrop);
+
+    // Position: centred above the slot box, kept inside the visible screen; below the slot if there is no room above
+    var slotX   = rect.left + (g.slot.offset + (slot+0.5)*g.slot.width) * rect.width  / boardWidth;
+    var slotTop = rect.top  + (g.slot.extraY + g.slot.y)                * rect.height / boardHeight;
+    var slotBot = rect.top  + (g.slot.extraY + g.slot.y + 2*g.edge)     * rect.height / boardHeight;
+    var pw = picker.offsetWidth, ph = picker.offsetHeight, margin = 8;
+    var left = Math.min(Math.max(margin, slotX - pw/2), window.innerWidth - pw - margin);
+    var top  = slotTop - ph - margin;
+    if (top < margin) top = Math.min(slotBot + margin, window.innerHeight - ph - margin);
+    picker.style.left = Math.max(margin, left) + "px";
+    picker.style.top  = Math.max(margin, top)  + "px";
+
+    backdrop.addEventListener("keydown", function(e) { if (e.key === "Escape") { closeTextSelect(); myCanvas.focus(); } });
+    var focusButton = picker.querySelector("button.current") || picker.querySelector("button");
+    if (focusButton) focusButton.focus({ preventScroll: true });
+}
 function drawStaff ( ctx, layout, itemH )
 {
     var clearEdge      = layout.edge;
@@ -533,10 +646,10 @@ function drawStaff ( ctx, layout, itemH )
 	if (makerMode == "Melodie")		// Draw the staff, centered at the height of the upper navigation arrows but the slot boxes below the staff
 	{
 		// First, artifically erase the top line of the Slot rectangle by overwriting it in white (TODO)
-		ctx.save();
-		ctx.lineWidth = 4; ctx.strokeStyle = "white";
-		ctx.strokeRect( 0, yyOffset + (boardHeight*boardAlignTop - itemH/2), boardWidth, 2);
-		ctx.restore();
+//		ctx.save();
+//		ctx.lineWidth = 4; ctx.strokeStyle = "white";
+//		ctx.strokeRect( 0, yyOffset + (boardHeight*boardAlignTop - itemH/2), boardWidth, 2);
+//		ctx.restore();
 
 		ctx.beginPath();
 		ctx.lineWidth = 2; ctx.strokeStyle = "black";
@@ -881,6 +994,7 @@ function notePointerDown (event)
 {
     if (makerMode != "Melodie" || activeNotePointer || activeClefPointer) return;
     var pos = pointerPosition(event);
+    if (textBoxAt(pos.x, pos.y) >= 0) return;
     var hit = hitAreaAt(pos.x, pos.y);
     if (!hit) return;
     if (hit.id == "clef")
@@ -966,6 +1080,23 @@ function notePointerEnd (event)
 }
 function userInput( event )
 {
+    if (!bypassTextClick && makerMode == "Melodie") {
+        var p = pointerPosition(event), slot = textBoxAt(p.x, p.y);
+        if (slot >= 0) {
+            if (pendingTextClick && pendingTextClick.slot === slot) {
+                clearTimeout(pendingTextClick.timer);
+                pendingTextClick = null;
+                openTextSelect(slot);
+            } else {
+                if (pendingTextClick) { clearTimeout(pendingTextClick.timer); pendingTextClick.fire(); }
+                var saved = { slot:slot, fire:function() { bypassTextClick = true; userInput(event); bypassTextClick = false; } };
+                saved.timer = setTimeout(function() { if (pendingTextClick === saved) pendingTextClick = null; saved.fire(); }, textSettings.doubleClickTime);
+                pendingTextClick = saved;
+            }
+            return;
+        }
+    }
+
     if (suppressNoteClick) { suppressNoteClick = false; return; }
 
     var x = event.offsetX, y = event.offsetY;	// Location on the board
