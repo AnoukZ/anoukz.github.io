@@ -5,18 +5,22 @@
 	<title>Ritme Maker</title>
 	<meta  name="viewport" content="width=device-width, initial-scale=1.0">
 	<style type="text/css"> 
+		:root				{ --app-font: "Comic Sans MS", "Comic Relief", sans-serif; }
+		@font-face			{ font-family: "Comic Relief"; src: url("comic-relief-v2-latin-regular.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
+		@font-face			{ font-family: "Comic Relief"; src: url("comic-relief-v2-latin-700.woff2")     format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
 		 body               { color: white; background-color: black }
 		.help-popup         { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.25); z-index: 1000; align-items: center; justify-content: center; }
 		.help-popup.visible { display: flex; }
 		.help-content       { position: relative; background: white; color: black; padding: 30px; border-radius: 12px; width: min(600px, 90vw); max-height: 85vh; overflow-y: auto; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3); }
 		.help-close			{ position: absolute; top: 10px; right: 15px; background: transparent; border: none; font-size: 28px; cursor: pointer; }
+
 		/* Touch picker for note names (Melodie mode) */
-		.note-picker-backdrop { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.10); touch-action: none; }
-		.note-picker          { position: absolute; z-index: 1001; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
-		                        max-width: 95vw; padding: 10px; background: white; border: 2px solid gainsboro; border-radius: 16px;
-		                        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.30); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-		.note-picker button   { min-width: 64px; min-height: 64px; padding: 0 10px; font: 28px "Comic Sans MS", cursive; color: black;
-		                        background: white; border: 2px solid gainsboro; border-radius: 12px; cursor: pointer; touch-action: manipulation; }
+		.note-picker-backdrop		 { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.10); touch-action: none; }
+		.note-picker		         { position: absolute; z-index: 1001; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
+									   max-width: 95vw; padding: 10px; background: white; border: 2px solid gainsboro; border-radius: 16px;
+									   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.30); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+		.note-picker button			 { min-width: 64px; min-height: 64px; padding: 0 10px; font: 28px var(--app-font); color: black; background: white;
+									   border: 2px solid gainsboro; border-radius: 12px; cursor: pointer; touch-action: manipulation; }
 		.note-picker button:active   { background: rgba(50,130,245,0.25); }
 		.note-picker button.current  { background: rgba(245,215, 40,0.35); border-color: rgb(245,215,40); font-weight: bold; }
 		.note-picker button.clear    { color: rgb(220,65,65); }
@@ -24,7 +28,7 @@
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker" (December 2026; v261217b)</i></small>
+<small><i id="versionLine">"Ritme/Melodie Maker")</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 
@@ -86,7 +90,7 @@
 // *** GLOBALS ****************************************
 // ****************************************************
 
-var appVersion      = "(December 2026; v261217b)";	// Single location for the version text (also shown in help)
+var appVersion      = "(December 2026; v261217c)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker (or set via url param ?mode=Melodie)
 var helpVisible     = false;						// Show visible help text on startup
 
@@ -117,9 +121,8 @@ var clearEdge       = 20;							// size of "Clear Screen" area in top left/right
 var itemWidth       = 100;							// original horizontal resolution of an item image
 var itemHeight      = 146;							// original vertical   resolution of an item image
 
-var fontSmall       = "italic      16px Comic Sans MS";
-var fontMedium      = "italic bold 30px Comic Sans MS";
-var fontLarge       = "            60px Comic Sans MS";
+var fontFamily      = getComputedStyle(document.documentElement).getPropertyValue("--app-font");
+var fonts           = { small: {style: "italic", size: 16}, medium: {style: "bold", size: 30}, large: { style: "", size: 60} };
 
 // <boardSlot> is an aray that contains <maxNrOfSlots> at the top of the screen
 // On every index it contains either 0, which means a spot is empty, or the <activeItem>
@@ -268,6 +271,9 @@ window.onload = function()
 	
 	initBoard();
 	drawBoard();
+	
+																		// Redraw once the fallback font is available	
+	if (document.fonts) Promise.all(Object.keys(fonts).map(function(n) { return document.fonts.load(font(n)); })).then(drawBoard);
 
 	setTimeout(loadStats, 0);											// Statistics last: the board is already visible
 }
@@ -327,11 +333,11 @@ function responsiveFactors ()			// Scale each axis only below its configured thr
         y: Math.min(1, boardHeight / scaling.verticalThreshold)
     };
 }
-function scaledFont (font, factor)
+
+function font (name, factor)		// e.g. ctx.font = font("medium", layout.factors.y);
 {
-    return font.replace(/(\d+(?:\.\d+)?)px/, function(match, size) {
-        return Math.max(scaling.minFontSize, Math.round(Number(size)*factor)) + "px";
-    });
+    var f = fonts[name];
+    return (f.style + " " + Math.max(scaling.minFontSize, Math.round(f.size * (factor || 1))) + "px " + fontFamily).trim();
 }
 
 function computeLayout ()				// Calculate shared geometry and adaptive dimensions for both modes
@@ -440,21 +446,19 @@ function drawHeader ( ctx )									// Drawing sections share the geometry calcu
 {
     var layout       = computeLayout();
     var clearEdge    = layout.edge;
-    var fontMedium   = scaledFont(window.fontMedium || "italic bold 30px Comic Sans MS", layout.factors.y);
-    var fontLarge    = scaledFont(window.fontLarge  || "            60px Comic Sans MS", layout.factors.y);
 
 	ctx.fillStyle    = "white";  ctx.fillRect( 0, 0, boardWidth, boardHeight );					// Clear the complete board
 
-	ctx.font         = fontMedium;
 	ctx.fillStyle    = "gainsboro";																// All text in semi invisible color to avoid distraction
 //	ctx.fillStyle    = "silver";																// Alternative color to show more visibility
 
+	ctx.font         = font( "medium", layout.factors.y );
 	ctx.textBaseline = "top";
 	ctx.textAlign    = "left";   ctx.fillText( "X",                   2, 2 );					// Write X on top left of the window
 	ctx.textAlign    = "center"; ctx.fillText( appTitle(), boardWidth/2, 2 );					// Write the title on the top center of the image
 	ctx.textAlign    = "right";  ctx.fillText( "X",        boardWidth-2, 2 );					// Write X on top right of the window
 
-	ctx.font         = fontLarge;
+	ctx.font         = font( "large", layout.factors.y );
 	ctx.textBaseline = "middle";
 	ctx.textAlign    = "left";   ctx.fillText( "-", 0,          boardHeight*boardAlignTop );	// Write '-' on mid/left  of top    half
 	ctx.textAlign    = "right";  ctx.fillText( "+", boardWidth, boardHeight*boardAlignTop );	// Write '+' on mid/right of top    half
@@ -496,7 +500,7 @@ function drawNote ( ctx, item, centerX, noteY, w, h )		// Draw an individual mel
     else
     {
         ctx.save();
-        ctx.font = fontMedium; ctx.fillStyle = "red"; ctx.textAlign = "center";
+        ctx.font = font("small"); ctx.fillStyle = "red"; ctx.textAlign = "center";
         ctx.textBaseline = "middle"; ctx.fillText("?"+item, centerX, noteY);
         ctx.restore();
     }
@@ -573,7 +577,7 @@ function drawSlotTxt(ctx, g)
     if (makerMode != "Melodie") return;
     ctx.save();
 	ctx.fillStyle = "black";
-	ctx.font      = scaledFont( fontLarge, g.factors.y );
+	ctx.font      = font( "large", g.factors.y );
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
 	for (var i = 0; i < nrOfSlots; i++)
 	{
@@ -721,7 +725,7 @@ function drawItems ( ctx, layout, itemW, itemH )
 		}
 		else
 		{	// Properties of the Item rectangles, when not selected	 
-			ctx.lineWidth = 1;  ctx.strokeStyle = "black";
+			ctx.lineWidth = 1;  ctx.strokeStyle = "gainsboro";
 		}
 
 		yOffset = layout.item.y - boardDivider;
@@ -749,7 +753,7 @@ function drawMakerImage ( ctx, item, x, y, w, h )
 	else
 	{	// Image missing or broken: show the item number instead, so the rest of the board is still drawn
 		ctx.save();
-		ctx.font = fontMedium;  ctx.fillStyle = "red";  ctx.textAlign = "center";  ctx.textBaseline = "middle";
+		ctx.font = font("small");  ctx.fillStyle = "red";  ctx.textAlign = "center";  ctx.textBaseline = "middle";
 		ctx.fillText( "?" + item, x + w/2, y + h/2 );
 		ctx.restore();
 	}
@@ -767,7 +771,7 @@ function drawHelp ()
 
 	ctx.save();		// Save current context settings, to prevent changes in this function on general settings
 
-	ctx.font      = scaledFont(fontSmall, responsiveFactors().y);
+	ctx.font      = font("small", responsiveFactors().y);
 	ctx.fillStyle = "black";  ctx.textAlign = "center";  ctx.textBaseline = "middle";
 
 	ctx.fillText( "Selecteer onder een ritme/noot en plaats dat in een vak boven",               boardWidth/2, boardDivider-150 );
