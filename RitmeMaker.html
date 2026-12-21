@@ -9,26 +9,68 @@
 		@font-face			{ font-family: "Comic Relief"; src: url("comic-relief-v2-latin-regular.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
 		@font-face			{ font-family: "Comic Relief"; src: url("comic-relief-v2-latin-700.woff2")     format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
 		 body               { color: white; background-color: black }
-		.help-popup         { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.25); z-index: 1000; align-items: center; justify-content: center; }
+		/* Help popup (same look as the symbol picker) */
+		.help-popup         { display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.10); align-items: center; justify-content: center; touch-action: manipulation; }
 		.help-popup.visible { display: flex; }
-		.help-content       { position: relative; background: white; color: black; padding: 30px; border-radius: 12px; width: min(600px, 90vw); max-height: 85vh; overflow-y: auto; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3); }
-		.help-close			{ position: absolute; top: 10px; right: 15px; background: transparent; border: none; font-size: 28px; cursor: pointer; }
+		.help-content       { box-sizing: border-box; width: min(720px, 94vw); max-height: 92vh; overflow-y: auto; padding: 16px 20px; background: white; color: black;
+							  border: 2px solid gainsboro; border-radius: 16px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.30); font: clamp(14px, 2.2vw, 17px)/1.35 var(--app-font); }
+		.help-content h2    { margin: 0; font-size: clamp(18px, 3.2vw, 26px); }
+		.help-content .ver  { margin: 2px 0 10px 0; font-size: clamp(12px, 1.8vw, 14px); color: dimgray; }
+		.help-content .help-head { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 12px; margin-bottom: 10px; }
+		.help-content .help-head h2,
+		.help-content .help-head .ver { margin: 0; }
+		.help-content h3    { margin: 12px 0 4px 0; font-size: clamp(15px, 2.5vw, 19px); }
+		.help-content ul    { margin: 0; padding-inline-start: 20px; }
+		.help-content li    { margin: 2px 0; }
+		.help-content .keys { margin: 4px 0 0 0; font-size: clamp(12px, 1.8vw, 14px); color: dimgray; }
+		.help-content kbd   { display: inline-block; min-width: 1.1em; padding: 0 4px; border: 1px solid silver; border-radius: 4px; text-align: center; font: inherit; background: whitesmoke; }
+		.help-modes         { display: flex; gap: 12px; margin-top: 16px; }
+		.help-modes button  { flex: 1; min-height: 60px; font: bold clamp(18px, 3vw, 26px) var(--app-font); background: white; color: black; border: 2px solid gainsboro; border-radius: 12px; cursor: pointer; }
+		.help-modes button.current { border-color: rgb(245,215,40); background: rgba(245,215,40,0.20); }
+		.help-modes button:active  { background: rgba(50,130,245,0.25); }
+		.help-full          { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: clamp(12px, 1.8vw, 14px); color: dimgray; }
+		.help-full button   { flex: none; min-height: 40px; padding: 4px 12px; font: clamp(12px, 1.8vw, 14px) var(--app-font); background: white; color: black; border: 2px solid gainsboro; border-radius: 10px; cursor: pointer; }
 
 		/* Touch picker for note names (Melodie mode) */
 		.note-picker-backdrop		 { position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.10); touch-action: none; }
-		.note-picker		         { position: absolute; z-index: 1001; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px;
-									   max-width: 95vw; padding: 10px; background: white; border: 2px solid gainsboro; border-radius: 16px;
+		.note-picker		         { position: absolute; z-index: 1001; display: grid; width: max-content; gap: 8px;
+									   max-width: calc(100vw - 16px); padding: 10px; background: white; border: 2px solid gainsboro; border-radius: 16px;
 									   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.30); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-		.note-picker button			 { min-width: 64px; min-height: 64px; padding: 0 10px; font: 28px var(--app-font); color: black; background: white;
+		.note-picker button			 { min-width: 60px; min-height: 60px; padding: 0 3px; aspect-ratio: 1 / 1; box-sizing: border-box; font: clamp(12px, 3vw, 28px) var(--app-font); color: black; background: white;
 									   border: 2px solid gainsboro; border-radius: 12px; cursor: pointer; touch-action: manipulation; }
 		.note-picker button:active   { background: rgba(50,130,245,0.25); }
 		.note-picker button.current  { background: rgba(245,215, 40,0.35); border-color: rgb(245,215,40); font-weight: bold; }
 		.note-picker button.clear    { color: rgb(220,65,65); }
+
+		/* Symbol selection (choose 1 to 10 symbols per mode, in click order) */
+		.symbol-picker               { --sym-w: 56px; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 1001; width: min(720px, 94vw); max-height: 90vh; overflow-y: auto;
+									   box-sizing: border-box; padding: 14px; background: white; color: black; border: 2px solid gainsboro; border-radius: 16px;
+									   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.30); font-family: var(--app-font); user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+		.symbol-picker h3            { margin: 0 0 4px 0; font-size: clamp(16px, 3vw, 24px); }
+		.symbol-picker .info         { margin: 0 0 10px 0; font-size: clamp(12px, 2.2vw, 16px); color: dimgray; }
+		.symbol-picker .grid         { display: grid; grid-template-columns: repeat(auto-fill, var(--sym-w)); gap: 8px; }	/* --sym-w: one width for available and chosen symbols */
+		.symbol-picker .symbol       { position: relative; aspect-ratio: 100 / 146; padding: 3px; box-sizing: border-box; background: white; border: 2px solid gainsboro; border-radius: 12px; cursor: pointer; }
+		.symbol-picker .symbol img   { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+		.symbol-picker .symbol.on    { border-color: rgb(245,215,40); background: rgba(245,215,40,0.20); }
+		.symbol-picker .symbol .nr,
+		.symbol-picker .tile .nr     { position: absolute; top: 3px; left: 3px; min-width: 22px; height: 22px; line-height: 22px; border-radius: 11px; background: rgb(245,215,40);
+									   color: black; font: bold 14px var(--app-font); text-align: center; pointer-events: none; }
+		.symbol-picker .symbol:disabled { opacity: 0.35; cursor: default; }
+		.symbol-picker .order        { display: flex; flex-wrap: wrap; gap: 8px; min-height: 60px; margin: 0 0 12px 0; padding: 6px; border: 2px dashed gainsboro; border-radius: 12px; touch-action: none; }
+		.symbol-picker .tile         { position: relative; width: var(--sym-w); aspect-ratio: 100 / 146; padding: 3px; box-sizing: border-box; background: white; border: 2px solid rgb(245,215,40);
+									   border-radius: 12px; cursor: grab; touch-action: none; }
+		.symbol-picker .tile:focus   { outline: 3px solid rgb(50,130,245); outline-offset: 1px; }
+		.symbol-picker .tile img     { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+		.symbol-picker .tile.dragging { cursor: grabbing; opacity: 0.55; border-color: rgb(50,130,245); background: rgba(50,130,245,0.15); }
+		.symbol-picker .label        { margin: 0 0 4px 0; font-size: clamp(12px, 2.2vw, 15px); font-weight: bold; }
+		.symbol-picker .actions      { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+		.symbol-picker .actions button { padding: 6px 14px; font: 18px var(--app-font); background: white; border: 2px solid gainsboro; border-radius: 12px; cursor: pointer; }
+		.symbol-picker .actions button.done { border-color: rgb(50,130,245); }
 	</style>
 </head>
 
 <body>
-<small><i id="versionLine">"Ritme/Melodie Maker")</i></small>
+<small><i id="versionLine">Ritme/Melodie Maker</i></small>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 
@@ -67,19 +109,51 @@
         Sorry, your browser does not support the HTML5 canvas tag.
 </canvas>
 <div id="helpPopup" class="help-popup">
-    <div class="help-content">
-        <button id="closeHelp" class="help-close">×</button>
-        <h2>Ritme Maker / Melodie Maker</h2>
-        <p>Selecteer in de onderste helft een ritme of noot en plaats die in een vak op de bovenste helft</p>
+    <div class="help-content" role="dialog" aria-modal="true" aria-labelledby="helpTitle" tabindex="-1">
+		<div class="help-head">
+			<h2 id="helpTitle">Ritme- en Melodie Maker</h2>
+			<p class="ver" id="helpVersion"></p>
+		</div>
+		
         <ul>
-            <li>Wis de bovenste regel met < Enter >, of klik op 'X' bovenaan in de hoek</li>
-            <li>- / + verkleint/vergroot het aantal invul vakken op de bovenste regel</li>
-            <li>< / > verkleint/vergroot het aantal ritme/noten keuzes op de onderste helft</li>
-            <li>1 t/m 9 zet direct het aantal keuzes op de onderste helft</li>
-            <li>R / M schakelt tussen Ritme en Melodie modus, of klik midden bovenaan op de titel</li>
-            <li>In Melodie modus: < Spatie > = kiest sleutel, 0 = aantal notenbalk lijnen</li>
-            <li>Support van URL params, zoals bv ?debug=4&mode=Melodie&slots=6&items=8</li>
+            <li><b>Kies</b> onder de streep een ritme/noot en <b>tik</b> bovenin een vak om het te plaatsen</li>
+            <li><b>Tik</b> boven op een gevuld vak om het weer leeg te maken</li>
+            <li><b>− / +</b> links en rechts boven: minder of meer vakken bovenaan (2 t/m 8)</li>
+            <li><b>&lt; / &gt;</b> links en rechts onder: minder of meer keuzes onderaan (1 t/m 10)</li>
+            <li><b>X</b> in een bovenhoek: alles wissen  <b>Titel</b> midden bovenaan: dit helpscherm</li>
+            <li><b>Lang indrukken</b> onder de streep om zelf max 10 symbolen te kiezen</li>
         </ul>
+
+        <h3>Melodie</h3>
+        <ul>
+            <li><b>Tik</b> of <b>sleep</b> een noot naar de gewenste notenbalk hoogte</li>
+            <li><b>Dubbeltik</b> het tekstvak onder de notenbalk voor de naam (<b>▲</b> voor meer opties)</li>
+            <li><b>Sleutel icoon</b> links: sleutel kiezen (de C- en Do-sleutel kun je verslepen)</li>
+			<li><b>Lijnen icoon</b> rechts: kies 1 t/m 5 notenbalklijnen</li>
+        </ul>
+
+        <p class="keys">
+			<br><b>Sneltoetsen:</b>
+            <kbd>R</kbd>/<kbd>M</kbd> modus ·
+            <kbd>−</kbd>/<kbd>+</kbd> vakken ·
+            <kbd>&lt;</kbd>/<kbd>&gt;</kbd> keuzes ·
+            <kbd>Enter</kbd>/<kbd>X</kbd> wissen ·
+            <kbd>Spatie</kbd> sleutel ·
+            <kbd>0</kbd> notenbalk lijnen ·
+            <kbd>S</kbd> symbolen kiezen ·
+            <kbd>?</kbd> help ·
+            <kbd>F</kbd> volledig scherm ·
+            <kbd>Esc</kbd> sluiten
+        </p>
+
+        <div class="help-modes">
+            <button type="button" id="helpRitme">Ritme</button>
+            <button type="button" id="helpMelodie">Melodie</button>
+        </div>
+        <div class="help-full">
+            <span id="helpFullText">Volledig scherm: zonder tabbladen, adresbalk en taakbalk</span>
+            <button type="button" id="helpFullscreen">Volledig scherm</button>
+        </div>
     </div>
 </div>
 
@@ -90,7 +164,7 @@
 // *** GLOBALS ****************************************
 // ****************************************************
 
-var appVersion      = "(December 2026; v261217c)";	// Single location for the version text (also shown in help)
+var appVersion      = "(December 2026; v261220n)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker (or set via url param ?mode=Melodie)
 var helpVisible     = false;						// Show visible help text on startup
 
@@ -106,7 +180,7 @@ var boardAlignDiv   = 0.70;							// Divider as fraction of canvas height
 var boardAlignBtm   = 0.85;							// Lower vertical alignment
 var boardDivider    = boardHeight*boardAlignDiv;	// divides the board in top (spots) and bottom (items)
 
-var canvasSettings  = { maxDpr: 2, minWidth: 500, minHeight: 300 }; // Maximum physical pixels per CSS pixel and minimal dimenstions
+var canvasSettings  = { maxDpr: 2, minWidth: 500, minHeight: 300 }; // Maximum physical pixels per CSS pixel and minimal dimensions
 var scaling         = {
 						referenceWidth     : 1280,
 						referenceHeight    :  800,
@@ -124,41 +198,431 @@ var itemHeight      = 146;							// original vertical   resolution of an item im
 var fontFamily      = getComputedStyle(document.documentElement).getPropertyValue("--app-font");
 var fonts           = { small: {style: "italic", size: 16}, medium: {style: "bold", size: 30}, large: { style: "", size: 60} };
 
-// <boardSlot> is an aray that contains <maxNrOfSlots> at the top of the screen
-// On every index it contains either 0, which means a spot is empty, or the <activeItem>
+// Board content per upper slot (<maxNrOfSlots> entries): a symbol ID (e.g. "Melodie04"), or 0 when the slot is empty
 var boardSlot       = [];
-var boardText       = [];                         // Optional solfege label per melody slot
-var textSettings    = { options: ["", "do", "re", "mi", "fa", "so", "la", "ti"], doubleClickTime: 350 };
-var pendingTextClick = null;
-var bypassTextClick = false;
-var textSelect      = null;
 var boardTone       = [];							// Vertical melody position for each upper slot (0 = below bottom line)
-var activeNotePointer = null;						// Active pointer while placing a melody note
-var suppressNoteClick = false;						// Prevent the following click from placing it again
-var noteAnchor      = [								// Individual notehead anchors (fractions of each PNG image)
-						{ x: 0.45, y: 0.82 },		// Melodie01
-						{ x: 0.45, y: 0.81 },		// Melodie02
-						{ x: 0.45, y: 0.80 },		// Melodie03
-						{ x: 0.38, y: 0.80 },		// Melodie04
-						{ x: 0.38, y: 0.79 },		// Melodie05
-						{ x: 0.50, y: 0.50 },		// Melodie06
-						{ x: 0.50, y: 0.50 },		// Melodie07
-						{ x: 0.50, y: 0.50 },		// Melodie08
-						{ x: 0.55, y: 0.50 },		// Melodie09
-						{ x: 0.50, y: 0.70 }		// Melodie10
-					  ];
+var boardText       = [];							// Optional solfege label per melody slot
 
+var doubleClickTime = 350;							// Time in msec
+var noteNameSet     = {
+						useSolfege  : true,
+						expanded    : false,							// Upper row (Sol/ABC, sharp/flat, chromatic names) visible; remembered between sessions
+						accidental  : "sharp",
+						solfege     : ["Do", "Re", "Mi", "Fa", "So", "La", "Ti"],
+						letters     : ["C",  "D",  "E",  "F",  "G",  "A",  "B" ],
+						sharpSolfege: ["Di", "Ri", "Fi", "Si", "Li"],
+						flatSolfege : ["Ra", "Me", "Se", "Le", "Te"],
+						sharpLetters: ["Cis", "Dis", "Fis", "Gis", "Ais"],
+						flatLetters : ["Des", "Es",  "Ges", "As",  "Bes"]
+					  };
 var maxNrOfSlots    = 8;							// Max number of slots (areas where an object can be placed) at the top half of the screen
 var nrOfSlots       = 7;							// Number of displayed/selectable slots (or set via url param ?slots=#)
 var maxNrOfItems    = 10;							// Max number of displayable Items (Rhythms/Notes) at the bottom half of the screen
 var nrOfItems       = 1;							// Number of displayed/selectable Items (or set via url param ?items=#)
 var activeItem      = 0;							// Indicates the Item (either a rhythm or a note) that is selected
-
+var minNrOfItems    = 1;							// At least one symbol stays selected
 var nrOfStaffLines  = 3;							// Number of staff lines: 1 through 5 (or set via url param ?staff=#)
+var clefIndex       = 0;							// 0: None, 1: G clef, 2: F clef, 3: C clef 4: P clef 5: Do clef (or set via url param ?clef=#)
+
+// Persistent user settings (localStorage). The runtime variables above are the working values;
+// userSettings is the snapshot that is saved (syncSettingsFromRuntime) and restored (loadUserSettings).
+var appConfig = {
+    storageKey: "RitmeMaker.Settings",
+    settingsVersion: 1
+};
+var userSettings = {
+    version: appConfig.settingsVersion,
+    makerMode: makerMode,
+    nrOfSlots: nrOfSlots,
+    nrOfItems: nrOfItems,
+    nrOfStaffLines: nrOfStaffLines,
+    clefIndex: clefIndex,
+    useSolfege: noteNameSet.useSolfege,
+    accidental: noteNameSet.accidental,
+    noteNamesExpanded: noteNameSet.expanded,
+    selectedItems: {
+        Ritme: Array.from({length:10}, function(_, i) { return "Ritme" + String(i+1).padStart(2,"0"); }),
+        Melodie: Array.from({length:10}, function(_, i) { return "Melodie" + String(i+1).padStart(2,"0"); })
+    }
+};
+// Stable symbol identifiers separate catalog identity from selection position.
+var symbolCatalog = { Ritme: {}, Melodie: {} };
+for (var catalogMode of ["Ritme", "Melodie"]) {
+    for (var catalogIndex = 1; catalogIndex <= 10; catalogIndex++) {
+        var catalogId = catalogMode + String(catalogIndex).padStart(2, "0");
+        symbolCatalog[catalogMode][catalogId] = {
+            id: catalogId,
+            imageId: catalogMode + "Image" + String(catalogIndex).padStart(2, "0"),
+            type: catalogMode == "Melodie" ? (catalogIndex <= 5 ? "note" : catalogIndex <= 8 ? "rest" : "accidental") : "rhythm",
+            infoIndex: catalogMode == "Melodie" ? catalogIndex-1 : null
+        };
+    }
+}
+// Future library assets. These entries do not change the current ten-item selections.
+// Variants ending in b are alternative artwork, not independent selectable symbols.
+// New melody entries remain inactive until their anchor and musical properties are defined.
+var futureSymbolAssets = {
+    Ritme: ["Ritme00.png"],
+    Melodie: [
+        "Noot-00.png", "Noot-01.png", "Noot-02.png", "Noot-02b.png",
+        "Noot-04.png", "Noot-04b.png", "Noot-08.png", "Noot-08b.png",
+        "Noot-16.png", "Noot-16b.png", "Noot-plus.png",
+        "Rust-1.png", "Rust-4.png", "Rust-8.png", "Rust-16.png",
+        "Voorteken-herstel.png", "Voorteken-kruis.png", "Voorteken-mol.png"
+    ]
+};
+// Supporting library artwork (not selectable symbols): Cijfer-2..8, Icon-Cleff1/2, Icon-StaffLines, Sleutel-C/F/G/P.
+function registerFutureSymbol(mode, filename, type) {
+    var id = filename.replace(/\.png$/i, "");
+    if (symbolCatalog[mode][id]) return;
+    symbolCatalog[mode][id] = {
+        id: id, filename: filename, type: type,
+        imageId: null, infoIndex: null, ready: false
+    };
+}
+for (var futureFile of futureSymbolAssets.Ritme)
+    registerFutureSymbol("Ritme", futureFile, "rhythm");
+for (var futureFile of futureSymbolAssets.Melodie) {
+    if (/b\.png$/i.test(futureFile)) continue;
+    var futureType = futureFile.startsWith("Noot-") ? "note"
+                   : futureFile.startsWith("Rust-") ? "rest" : "accidental";
+    registerFutureSymbol("Melodie", futureFile, futureType);
+}
+function selectedSymbolId(mode, position) {
+    var id = userSettings.selectedItems[mode][position-1] || null;
+    return id && symbolCatalog[mode][id] && symbolCatalog[mode][id].ready !== false ? id : null;
+}
+function symbolInfo(id) {
+    var symbol = symbolCatalog.Melodie[id];
+    return symbol && symbol.infoIndex != null ? itemInfo[symbol.infoIndex] : null;
+}
+function imageForSymbol(mode, id) {
+    var symbol = symbolCatalog[mode][id];
+    return symbol ? document.getElementById(symbol.imageId) : null;
+}
+function slotSymbolId(slot) {							// Symbol ID in an upper slot, or null when empty
+    var value = boardSlot[slot];
+    return typeof value === "string" ? value : null;
+}
+function syncSettingsFromRuntime() {
+    userSettings.makerMode = makerMode;
+    userSettings.nrOfSlots = nrOfSlots;
+    userSettings.nrOfItems = nrOfItems;
+    userSettings.nrOfStaffLines = nrOfStaffLines;
+    userSettings.clefIndex = clefIndex;
+    userSettings.useSolfege = noteNameSet.useSolfege;
+    userSettings.accidental = noteNameSet.accidental;
+    userSettings.noteNamesExpanded = noteNameSet.expanded;
+}
+var settingsReady = false;
+function saveUserSettings() {
+    if (!settingsReady) return;
+    syncSettingsFromRuntime();
+    try { localStorage.setItem(appConfig.storageKey, JSON.stringify(userSettings)); }
+    catch (e) { /* Storage may be unavailable in restricted browser contexts. */ }
+}
+function loadUserSettings() {
+    try {
+        var raw = localStorage.getItem(appConfig.storageKey);
+        if (!raw) return;
+        var saved = JSON.parse(raw);
+        if (!saved || saved.version !== appConfig.settingsVersion) return;
+        if (["Ritme", "Melodie"].includes(saved.makerMode)) makerMode = saved.makerMode;
+        if (Number.isInteger(saved.nrOfSlots)) nrOfSlots = Math.max(2, Math.min(maxNrOfSlots, saved.nrOfSlots));
+        if (Number.isInteger(saved.nrOfItems)) nrOfItems = Math.max(minNrOfItems, Math.min(maxNrOfItems, saved.nrOfItems));
+        if (Number.isInteger(saved.nrOfStaffLines)) nrOfStaffLines = Math.max(1, Math.min(5, saved.nrOfStaffLines));
+        if (Number.isInteger(saved.clefIndex)) clefIndex = Math.max(0, Math.min(clefs.length, saved.clefIndex));
+        if (typeof saved.useSolfege === "boolean") noteNameSet.useSolfege = saved.useSolfege;
+        if (["sharp", "flat"].includes(saved.accidental)) noteNameSet.accidental = saved.accidental;
+        if (typeof saved.noteNamesExpanded === "boolean") noteNameSet.expanded = saved.noteNamesExpanded;
+        // Preserve valid selections for future symbol picker functionality.
+        for (var mode of ["Ritme", "Melodie"]) {
+            var items = saved.selectedItems && saved.selectedItems[mode];
+            if (Array.isArray(items)) {
+                var valid = items.filter(function(id, i) {
+                    return typeof id === "string" && !!symbolCatalog[mode][id] && symbolCatalog[mode][id].ready !== false && items.indexOf(id) === i;
+                }).slice(0, maxNrOfItems);
+                if (valid.length) userSettings.selectedItems[mode] = valid;
+            }
+        }
+    } catch (e) { /* Invalid data falls back to defaults. */ }
+}
+// ****************************************************
+// *** SYMBOL SELECTION ********************************
+// ****************************************************
+// The selection per mode is an ordered list of 1..10 symbol IDs, filled front to back without gaps.
+// nrOfItems is the user's preferred row length; the visible row never exceeds the selection length.
+var symbolSelect    = null;							// Open symbol picker (backdrop element), or null
+var itemPress       = null;							// Pending long-press on the lower item row
+var suppressItemClick = false;						// Ignore the click that may follow a long-press
+function readySymbolIds(mode) {
+    return Object.keys(symbolCatalog[mode]).filter(function(id) { return symbolCatalog[mode][id].ready !== false; }).sort();
+}
+function defaultSelection(mode) {
+    return readySymbolIds(mode).slice(0, maxNrOfItems);
+}
+function selectedCount(mode) {
+    return userSettings.selectedItems[mode].length;
+}
+function visibleItemCount() {
+    return Math.max(0, Math.min(nrOfItems, selectedCount(makerMode)));
+}
+function moveSymbol(list, from, to) {				// Returns a new list with one entry moved; no gaps, same length
+    var result = list.slice();
+    if (from < 0 || from >= result.length) return result;
+    to = Math.max(0, Math.min(result.length-1, to));
+    result.splice(to, 0, result.splice(from, 1)[0]);
+    return result;
+}
+function nearestTileIndex(tiles, x, y) {			// Drop position: tile whose centre is closest to the pointer (works for wrapped rows)
+    var best = -1, bestDist = Infinity;
+    tiles.forEach(function(tile, i) {
+        var r = tile.getBoundingClientRect();
+        var d = Math.hypot(x - (r.left + r.width/2), y - (r.top + r.height/2));
+        if (d < bestDist) { bestDist = d; best = i; }
+    });
+    return best;
+}
+function closeSymbolSelect() {
+    if (symbolSelect) { symbolSelect.remove(); symbolSelect = null; myCanvas.focus(); }
+}
+function openSymbolSelect() {
+    closeTextSelect();
+    closeSymbolSelect();
+    var mode     = makerMode;
+    var original = userSettings.selectedItems[mode].slice();
+    var working  = original.slice();
+
+    var backdrop = document.createElement("div");
+    backdrop.className = "note-picker-backdrop";
+    symbolSelect = backdrop;
+    backdrop.addEventListener("pointerdown", function(e) { if (e.target === backdrop) { e.preventDefault(); finish(true); } });
+    backdrop.addEventListener("keydown", function(e) {
+        if (e.key === "Escape") { e.preventDefault(); finish(false); }
+        else if (e.key === "Enter" && e.target.tagName !== "BUTTON") { finish(true); }
+    });
+
+    var picker = document.createElement("div");   picker.className     = "symbol-picker"; picker.setAttribute("role", "dialog"); picker.setAttribute("aria-label", "Symbolen kiezen voor " + mode + " Maker");
+    var title = document.createElement("h3");     title.textContent    = "Symbolen kiezen - " + mode + " Maker";
+    var info  = document.createElement("p");      info.className       = "info";
+    var orderLabel = document.createElement("p"); orderLabel.className = "label"; orderLabel.textContent = ""; // Volgorde (versleep om te wijzigen)";
+    var order = document.createElement("div");    order.className      = "order"; order.setAttribute("aria-label", "Gekozen symbolen in volgorde");
+    var gridLabel = document.createElement("p");  gridLabel.className  = "label"; gridLabel.textContent = "Beschikbare symbolen (klik om toe te voegen of te verwijderen)";
+    var grid = document.createElement("div");     grid.className       = "grid";  picker.append(title, info, orderLabel, order, gridLabel, grid);
+
+    // Drag to reorder: pointer capture on the row, so rebuilding the tiles never interrupts the drag
+    var drag = null;
+    order.addEventListener("pointerdown", function(e) {
+        var index = e.target && e.target.dataset ? Number(e.target.dataset.index) : NaN;
+        if (drag || isNaN(index) || e.button > 0) return;
+        e.preventDefault();
+        drag = { id: e.pointerId, index: index, x: e.clientX, y: e.clientY, moved: false };
+        if (order.setPointerCapture) order.setPointerCapture(e.pointerId);
+    });
+    order.addEventListener("pointermove", function(e) {
+        if (!drag || drag.id != e.pointerId) return;
+        if (!drag.moved && Math.max(Math.abs(e.clientX-drag.x), Math.abs(e.clientY-drag.y)) < pointerSettings.dragThreshold) return;
+        drag.moved = true;
+        var target = nearestTileIndex(Array.from(order.children), e.clientX, e.clientY);
+        if (target >= 0 && target != drag.index) { working = moveSymbol(working, drag.index, target); drag.index = target; }
+        refresh();
+    });
+    function endDrag(e) {
+        if (!drag || drag.id != e.pointerId) return;
+        if (order.hasPointerCapture && order.hasPointerCapture(e.pointerId)) order.releasePointerCapture(e.pointerId);
+        var focusIndex = drag.index;
+        drag = null;
+        refresh();
+        var tile = order.children[focusIndex]; if (tile) tile.focus({ preventScroll: true });
+    }
+    order.addEventListener("pointerup", endDrag);
+    order.addEventListener("pointercancel", endDrag);
+    order.addEventListener("keydown", function(e) {			// Keyboard alternative: arrows move the focused symbol
+        var index = e.target && e.target.dataset ? Number(e.target.dataset.index) : NaN;
+        if (isNaN(index)) return;
+        var to = (e.key === "ArrowLeft" || e.key === "ArrowUp") ? index-1 : (e.key === "ArrowRight" || e.key === "ArrowDown") ? index+1
+               : e.key === "Home" ? 0 : e.key === "End" ? working.length-1 : null;
+        if (to === null) return;
+        e.preventDefault(); e.stopPropagation();
+        to = Math.max(0, Math.min(working.length-1, to));
+        if (to != index) { working = moveSymbol(working, index, to); refresh(); }
+        var tile = order.children[to]; if (tile) tile.focus({ preventScroll: true });
+    });
+    function buildOrder() {
+        Array.from(order.children).forEach(function(c) { c.remove(); });
+        working.forEach(function(symbolId, i) {
+            var tile = document.createElement("div");
+            tile.className = "tile" + (drag && drag.moved && drag.index == i ? " dragging" : "");
+            tile.dataset.index = String(i);
+            tile.tabIndex = 0;
+            tile.title = symbolId;
+            tile.setAttribute("role", "button");
+            tile.setAttribute("aria-label", (i+1) + ": " + symbolId);
+            var source = imageForSymbol(mode, symbolId);
+            if (source && source.getAttribute("src")) {
+                var img = document.createElement("img");
+                img.src = source.getAttribute("src"); img.alt = symbolId; img.draggable = false;
+                tile.appendChild(img);
+            } else tile.textContent = symbolId;
+            var badge = document.createElement("span");
+            badge.className = "nr"; badge.textContent = String(i+1);
+            tile.appendChild(badge);
+            order.appendChild(tile);
+        });
+    }
+
+    var buttons = {};
+    for (var id of readySymbolIds(mode)) {
+        (function(symbolId) {
+            var button = document.createElement("button");
+            button.type = "button";
+            button.className = "symbol";
+            button.title = symbolId;
+            var source = imageForSymbol(mode, symbolId);
+            if (source && source.getAttribute("src")) {
+                var img = document.createElement("img");
+                img.src = source.getAttribute("src");
+                img.alt = symbolId;
+                button.appendChild(img);
+            } else {
+                button.textContent = symbolId;
+            }
+            var badge = document.createElement("span");
+            badge.className = "nr";
+            button.appendChild(badge);
+            button.addEventListener("click", function(e) {
+                e.stopPropagation();
+                var at = working.indexOf(symbolId);
+                if (at >= 0) { if (working.length > minNrOfItems) working.splice(at, 1); }	// Remove: later symbols move forward
+                else if (working.length < maxNrOfItems) working.push(symbolId);				// Add: always at the end
+                refresh();
+            });
+            buttons[symbolId] = button;
+            grid.appendChild(button);
+        })(id);
+    }
+
+    var actions = document.createElement("div");
+    actions.className = "actions";
+    function action(label, cls, handler) {
+        var b = document.createElement("button");
+        b.type = "button"; b.textContent = label; if (cls) b.className = cls;
+        b.addEventListener("click", function(e) { e.stopPropagation(); handler(); });
+        actions.appendChild(b);
+        return b;
+    }
+    action("Standaard", "", function() { working = defaultSelection(mode); refresh(); });
+    action("Annuleer",  "", function() { finish(false); });
+    var done = action("Klaar", "done", function() { finish(true); });
+    picker.appendChild(actions);
+
+    function refresh() {
+        buildOrder();
+        info.textContent = "Kies (max " + maxNrOfItems + ") symbolen uit de beschikbare lijst en/of wijzig de volgorde door te slepen";
+        for (var symbolId in buttons) {
+            var button = buttons[symbolId];
+            var at = working.indexOf(symbolId);
+            button.classList.toggle("on", at >= 0);
+            button.querySelector(".nr").style.display = at >= 0 ? "" : "none";
+            button.querySelector(".nr").textContent = at >= 0 ? String(at+1) : "";
+            button.disabled = at < 0 && working.length >= maxNrOfItems;
+            button.setAttribute("aria-pressed", String(at >= 0));
+        }
+    }
+    function finish(apply) {
+        var changed = apply && working.join("|") !== original.join("|");
+        if (changed) {
+            userSettings.selectedItems[mode] = working.slice();
+            nrOfItems  = working.length;					// Show exactly the chosen symbols
+            activeItem = 0;									// Positions changed: nothing selected
+            countStat("Symbolen", "Symbolen gekozen #" + working.length);
+        }
+        closeSymbolSelect();
+        helpVisible = false;
+        drawBoard();
+    }
+
+    backdrop.appendChild(picker);
+    document.body.appendChild(backdrop);
+    refresh();
+    done.focus({ preventScroll: true });
+    countStat("Symboolkeuze", "Symboolkeuze geopend");
+}
+// Long-press on the lower item row opens the symbol picker (works for mouse and touch).
+function itemPressDown(event) {
+    if (symbolSelect || textSelect || event.button > 0) return;
+    var pos = pointerPosition(event);
+    var hit = hitAreaAt(pos.x, pos.y);
+    if (!hit || hit.id != "item") return;
+    cancelItemPress();
+    itemPress = { id: event.pointerId, x: pos.x, y: pos.y,
+                  timer: setTimeout(function() {
+                      itemPress = null;
+                      suppressItemClick = true;
+                      setTimeout(function() { suppressItemClick = false; }, 600);
+                      openSymbolSelect();
+                  }, pointerSettings.longPress) };
+}
+function itemPressMove(event) {
+    if (itemPress && itemPress.id == event.pointerId && pointerMoved(itemPress, pointerPosition(event))) cancelItemPress();
+}
+function cancelItemPress() {
+    if (itemPress) { clearTimeout(itemPress.timer); itemPress = null; }
+}
+
+var pendingTextClick = null;
+var bypassTextClick = false;
+var textSelect      = null;
+
+
+var activeNotePointer = null;						// Active pointer while placing a melody note
+var suppressNoteClick = false;						// Prevent the following click from placing it again
+// Characteristics per Melodie image (index 0 = Melodie01). Adjust here when images are added or changed.
+//   type   : "note" | "rest" | "accidental"
+//   stem   : (note) true = stem up in the image; flipped vertically when the note is on/above the middle staff line
+//   line   : (rest) fixed position, in half staff-spaces relative to the middle line (0 = middle line, +2 = one line higher)
+//   scale  : drawing size on the staff relative to a note (accidental default 0.5)
+//   anchor : notehead (or centre) position as fraction of the PNG image; this point is placed on the staff position
+var itemInfo        = [
+						{ type: "note",       stem: false, anchor: { x: 0.45, y: 0.82 } },	// Melodie01
+						{ type: "note",       stem: true,  anchor: { x: 0.45, y: 0.81 } },	// Melodie02
+						{ type: "note",       stem: true,  anchor: { x: 0.45, y: 0.80 } },	// Melodie03
+						{ type: "note",       stem: true,  anchor: { x: 0.38, y: 0.80 } },	// Melodie04
+						{ type: "note",       stem: true,  anchor: { x: 0.38, y: 0.79 } },	// Melodie05
+						{ type: "rest",       line: 0,     anchor: { x: 0.50, y: 0.50 } },	// Melodie06
+						{ type: "rest",       line: 0,     anchor: { x: 0.50, y: 0.50 } },	// Melodie07
+						{ type: "rest",       line: 0,     anchor: { x: 0.50, y: 0.50 } },	// Melodie08
+						{ type: "accidental", scale: 0.5,  anchor: { x: 0.55, y: 0.50 } },	// Melodie09
+						{ type: "accidental", scale: 0.5,  anchor: { x: 0.50, y: 0.70 } }	// Melodie10
+					  ];
+
+// Optional dedicated downward-stem artwork. Empty means use legacy vertical flip.
+// Configure only the notes for which the flag needs a different PNG.
+var downNoteImages = {
+		Melodie02: { src: "Melodie02b.png", anchor: { x: 0.45, y: 0.19 } },
+		Melodie03: { src: "Melodie03b.png", anchor: { x: 0.45, y: 0.20 } },
+		Melodie04: { src: "Melodie04b.png", anchor: { x: 0.38, y: 0.20 } },
+		Melodie05: { src: "Melodie05b.png", anchor: { x: 0.38, y: 0.21 } }
+};
+var downNoteCache = {};
+function getDownNoteImage(item) {
+    var id = item;
+    var config = downNoteImages[id];
+    if (!config || !config.src) return null;
+    if (!downNoteCache[id]) {
+        var image = new Image();
+        downNoteCache[id] = { image: image, config: config };
+        image.addEventListener("load", drawBoard);
+        image.addEventListener("error", drawBoard);
+        image.src = config.src;
+    }
+    var entry = downNoteCache[id];
+    return entry.image.complete && entry.image.naturalWidth > 0 ? entry : null;
+}
+
 var staffLineSpace  = 50;							// Distance in pixels between adjacent staff lines
 var noteSettings    = { referenceStaffSpace: staffLineSpace, scaleFactor: 1.0, maxSlotOverflow: 1.8 }; // Placed notes scale with staff spacing
 
-var clefIndex       = 0;							// 0: None, 1: G clef, 2: F clef, 3: C clef 4: P clef 5: Do clef (or set via url param ?clef=#)
 var clefClickArea   = { x: 2*clearEdge, width: 4*clearEdge, height: 4*staffLineSpace }	// Clickable area for all clefs
 var clefStartX      = 2*clearEdge;					// Shared horizontal staff reference
 var clefs           = [
@@ -168,16 +632,14 @@ var clefs           = [
 						{ id: "ClefP",  line: 3, movable: false, height: 150, anchor: { x: 0.100, y: 0.500 } },
 						{ id: "ClefDo", line: 3, movable: true,  height: 110, anchor: { x: 0.000, y: 0.500 } }
 					  ];
-var pointerSettings = { dragThreshold: 6, anchorProximity: 20 }; // Half-width of square notehead hit area
+var pointerSettings = { dragThreshold: 6, anchorProximity: 20, longPress: 600 }; // anchorProximity: half-width of square notehead hit area; longPress in msec
 var activeClefPointer = null;						// Clef drag while pointer is held
 
-// Existing image elements are preloaded for both modes; no source swapping is needed.
-var makerImages     = { Ritme: [], Melodie: [] };
-
-// Usage statistics (GoatCounter, no cookies): each event is counted at most once per visit,
-// so the dashboard shows "in how many visits was X used". Local files/localhost are ignored by GoatCounter.
+syncSettingsFromRuntime();
+// Usage statistics (GoatCounter, no cookies): every event is counted each time it happens
+// (enable the two commented lines in countStat() to count each event only once per visit). Local files/localhost are ignored by GoatCounter.
 var statsUrl        = "https://ritmemaker.goatcounter.com/count";	// Your own GoatCounter address
-var statsSent       = {};											// Events already counted during this visit
+var statsSent       = {};											// Events already counted during this visit (only used when once-per-visit counting is enabled)
 var statsPending    = [];											// Events waiting until the GoatCounter script has loaded
 var statsRetry      = null;											// Pending retry timer (script may still be loading)
 var statsTries      = 0;											// Stop retrying after ~30 seconds (e.g. blocked by an ad blocker)
@@ -212,8 +674,8 @@ function loadStats ()												// Load GoatCounter only after the app has star
 
 function countItemPlaced ()							// Called when an item (rhythm/note) is placed in a slot
 {
-	var number = (activeItem < 10 ? "0" : "") + activeItem;
-	countStat(makerMode + "-" + number, makerMode + " " + number + " geplaatst");
+	var id = selectedSymbolId(makerMode, activeItem);
+    if (id) countStat(id, id + " geplaatst");
 }
 
 
@@ -223,6 +685,7 @@ function countItemPlaced ()							// Called when an item (rhythm/note) is placed
 
 window.onload = function()
 {
+    loadUserSettings();
     var urlParam = new URLSearchParams(window.location.search);
 	var urlValue;		    // Optional URL '?' parameters: debug=4&mode=Melodie&slots=6&items=8
 
@@ -243,9 +706,7 @@ window.onload = function()
 		var number = (i < 10 ? "0" : "") + i;
 		for (var mode of ["Ritme", "Melodie"])
 		{
-			var img = document.getElementById(mode + "Image" + number);
-			makerImages[mode][i] = img;
-			img.addEventListener("load", drawBoard);
+			document.getElementById(mode + "Image" + number).addEventListener("load", drawBoard);	// Redraw when an image arrives
 		}
 	}
 	
@@ -257,6 +718,12 @@ window.onload = function()
 	document.getElementById("StaffIcon").addEventListener("load", drawBoard);
 	document.getElementById("CleffIcon").addEventListener("load", drawBoard);
 
+	myCanvas.addEventListener( "pointerdown",   itemPressDown   );		// Long-press on the item row: symbol selection
+	myCanvas.addEventListener( "pointermove",   itemPressMove   );
+	myCanvas.addEventListener( "pointerup",     cancelItemPress );
+	myCanvas.addEventListener( "pointercancel", cancelItemPress );
+	myCanvas.addEventListener( "pointerleave",  cancelItemPress );
+	myCanvas.addEventListener( "contextmenu",   function(e) { var p = pointerPosition(e), hit = hitAreaAt(p.x, p.y); if (hit && hit.id == "item") e.preventDefault(); } );
 	myCanvas.addEventListener( "pointerdown",   notePointerDown );
 	myCanvas.addEventListener( "pointermove",   notePointerMove );
 	myCanvas.addEventListener( "pointerup",     notePointerEnd  );
@@ -264,13 +731,28 @@ window.onload = function()
 	myCanvas.addEventListener( "click",         userInput       );		// Mouse/touch clicks on the board
 	myCanvas.addEventListener( "keydown",       userKeyInput    );		// Keyboard input (replaces deprecated onkeypress)
 
-	document.getElementById("closeHelp").addEventListener("click", hideHelp);
+	document.getElementById("helpRitme"     ).addEventListener("click", function() { helpChooseMode("Ritme");   });
+	document.getElementById("helpMelodie"   ).addEventListener("click", function() { helpChooseMode("Melodie"); });
+	document.getElementById("helpFullscreen").addEventListener("click", function(e) { e.stopPropagation(); toggleFullscreen(); });
+	document.getElementById("helpPopup").addEventListener("pointerdown", function(e) { if (e.target === this) { e.preventDefault(); hideHelp(); } });	// Tap outside: close, stay in mode
+	document.getElementById("helpPopup").addEventListener("keydown", function(e) {
+		if      (e.key === "Escape")                 { e.preventDefault(); hideHelp(); }
+		else if (e.key === "r" || e.key === "R")     { helpChooseMode("Ritme");   }
+		else if (e.key === "m" || e.key === "M")     { helpChooseMode("Melodie"); }
+		else if (e.key === "f" || e.key === "F")     { toggleFullscreen(); }
+	});
+	document.addEventListener("fullscreenchange",       function() { if (helpVisible) updateHelp(); });
+	document.addEventListener("webkitfullscreenchange", function() { if (helpVisible) updateHelp(); });
 
 
 	if (debugOn >= 7) logDimensions();
 	
 	initBoard();
+    settingsReady = true;
 	drawBoard();
+	updateMakerLabel();
+
+	if (helpVisible) showHelp();										// Optional: show help on startup
 	
 																		// Redraw once the fallback font is available	
 	if (document.fonts) Promise.all(Object.keys(fonts).map(function(n) { return document.fonts.load(font(n)); })).then(drawBoard);
@@ -281,15 +763,17 @@ window.onload = function()
 window.onresize = function()
 {
     closeTextSelect();
+    closeSymbolSelect();
     drawBoard();
     updateMakerLabel();
+    if (helpVisible) updateHelp();						// Help stays open (e.g. switching to full screen); refresh its size
 
     if (debugOn >= 7) logDimensions();
 }
 
 
 // ****************************************************
-// *** FUNACTIONS (application) ***********************
+// *** FUNCTIONS (application)   ***********************
 // ****************************************************
 
 function appTitle () { return makerMode + " Maker"; }
@@ -303,6 +787,7 @@ function updateMakerLabel ()
 function selectMakerMode ( mode )
 {
 	makerMode = mode;
+	if (activeItem > visibleItemCount()) activeItem = 0;
 	countStat("Modus", makerMode + " Maker gebruikt");
 	updateMakerLabel();
 	drawBoard();
@@ -385,22 +870,13 @@ function computeLayout ()				// Calculate shared geometry and adaptive dimension
     };
 }
 
-function getSlotLayout ()				// Keep the existing API until the later rendering and hit-table steps.
-{
-    var layout = computeLayout();
-    return { offset: layout.slot.offset, width: layout.slot.width };
-}
-
 function drawBoard ()
 {
-	myCanvas.focus();
+    saveUserSettings();
+	if (!helpVisible && !textSelect && !symbolSelect) myCanvas.focus();	// Keep keyboard focus in an open popup
     myCanvas.style.touchAction = (makerMode == "Melodie") ? "none" : "auto";
 
 	var ctx   = myCanvas.getContext("2d");
-	var width = 0;
-	var i, x, yOffset;
-	var xxOffset, yyOffset;									// xx/yy offset are the extra hor/ver offsets to reserve room for a clef and drop the slot box below the staff
-	var scale, itemW, itemH;								// Scale factor and scaled width/height of an Item image on this screen
 
 	// Layout uses CSS pixels; backing store uses device pixels.
 	boardWidth  = Math.max( canvasSettings.minWidth,  window.innerWidth  -   clearEdge );
@@ -414,19 +890,17 @@ function drawBoard ()
 	ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 	ctx.imageSmoothingEnabled = true;
 	ctx.imageSmoothingQuality = "high";
-	boardDivider = boardHeight*boardAlignDiv;
 
-    var layout   = computeLayout();
+    var layout   = computeLayout();							// One shared geometry for every drawing section
+    var itemW    = layout.image.width;						// Scaled width/height of an Item image on this screen
+    var itemH    = layout.image.height;
     boardDivider = layout.divider;
-    scale        = layout.image.scale;
-    itemW        = layout.image.width;
-    itemH        = layout.image.height;
 
-	if (debugOn >= 4) { document.getElementById("debuglog4").innerHTML = "4) drawBoard() boardWidth:" + boardWidth + ", boardHeight:" + boardHeight + " itemWidth:" + itemW + ", itemHeight:" + itemH + " scale:" + scale.toFixed(2); }
+	if (debugOn >= 4) { document.getElementById("debuglog4").innerHTML = "4) drawBoard() boardWidth:" + boardWidth + ", boardHeight:" + boardHeight + " itemWidth:" + itemW + ", itemHeight:" + itemH + " scale:" + layout.image.scale.toFixed(2); }
 
 	ctx.save();		// Save current context settings, to prevent changes in this function on general settings
 
-	drawHeader ( ctx );
+	drawHeader ( ctx, layout );
 	drawDivider( ctx );
     drawSlotTxt( ctx, layout );
 	drawSlots  ( ctx, layout, itemW, itemH );
@@ -438,14 +912,10 @@ function drawBoard ()
 
 	if (debugOn >= 6) { document.getElementById("debuglog").innerHTML = debugLog; }
 
-	if (helpVisible) { drawHelp(); }
-//	if (helpVisible) { showHelp(); }						// TODO: future use of help popup window
 }
 
-function drawHeader ( ctx )									// Drawing sections share the geometry calculated by computeLayout()
+function drawHeader ( ctx, layout )							// Drawing sections share the geometry calculated by computeLayout()
 {
-    var layout       = computeLayout();
-    var clearEdge    = layout.edge;
 
 	ctx.fillStyle    = "white";  ctx.fillRect( 0, 0, boardWidth, boardHeight );					// Clear the complete board
 
@@ -482,20 +952,44 @@ function getNearestLinePos ( y, layout, type = "note" )
         ? Math.max(1, Math.min(nrOfStaffLines, Math.round((bottomY-y)/step)+1))
         : Math.max(0, Math.min(2*nrOfStaffLines, Math.round((bottomY+step-y)/step)));
 }
-function drawAnchoredImage ( ctx, img, anchor, x, y, width, height )
+function itemTone ( item, tone )		// Staff position where an item is actually drawn: rests ignore the chosen position
 {
-    ctx.drawImage(img, x-anchor.x*width, y-anchor.y*height, width, height);
+    var info = symbolInfo(item);
+    if (info && info.type == "rest") return Math.max(0, Math.min(2*nrOfStaffLines, nrOfStaffLines + (info.line || 0)));
+    return Math.min(tone, 2*nrOfStaffLines);
+}
+function stemDown ( tone )			// Stem down from the middle staff line upwards (use > for "only above the middle line")
+{
+    return tone > nrOfStaffLines;
+}
+function drawAnchoredImage ( ctx, img, anchor, x, y, width, height, flip )
+{
+    if (!flip) { ctx.drawImage(img, x-anchor.x*width, y-anchor.y*height, width, height); return; }
+    ctx.save();
+    ctx.translate(x, y); ctx.scale(1, -1);					// Mirror vertically around the anchor: stem and flag stay on the right
+    ctx.drawImage(img, -anchor.x*width, -anchor.y*height, width, height);
+    ctx.restore();
 }
 
-function drawNote ( ctx, item, centerX, noteY, w, h )		// Draw an individual melody image so its configured notehead sits on the selected staff position.
+function drawNote ( ctx, item, centerX, noteY, w, h, tone )	// Draw a melody item so its anchor sits on the staff position; applies the item characteristics
 {
-    var img = makerImages.Melodie[item];
-    var anchor = noteAnchor[item-1];
+    var img    = imageForSymbol("Melodie", item);
+    var info   = symbolInfo(item);
+    var anchor = info && info.anchor;
     if (img && img.complete && img.naturalWidth > 0 && anchor)
     {
-        var fit = Math.min(w/img.naturalWidth, h/img.naturalHeight);
+        var scale = info.scale || ((info.type == "accidental") ? 0.5 : 1);
+        var flip  = info.type == "note" && info.stem && tone != null && stemDown(tone);
+        // A dedicated down image is already oriented correctly and must not be mirrored.
+        var alternate = flip ? getDownNoteImage(item) : null;
+        if (alternate) {
+            img = alternate.image;
+            anchor = alternate.config.anchor || anchor;
+            flip = false;
+        }
+        var fit   = scale * Math.min(w/img.naturalWidth, h/img.naturalHeight);
         var imageWidth = img.naturalWidth*fit, imageHeight = img.naturalHeight*fit;
-        drawAnchoredImage(ctx, img, anchor, centerX, noteY, imageWidth, imageHeight);
+        drawAnchoredImage(ctx, img, anchor, centerX, noteY, imageWidth, imageHeight, flip);
     }
     else
     {
@@ -511,15 +1005,19 @@ function drawNotes ( ctx, layout, itemW, itemH )
     if (makerMode != "Melodie") return;
     for (var i = 0; i < nrOfSlots; i++)
     {
-        if (boardSlot[i] > 0 && boardSlot[i] <= nrOfItems)
-            drawNote( ctx, boardSlot[i], layout.slot.offset+(i+0.5)*layout.slot.width, getLineY(Math.min(boardTone[i], 2*nrOfStaffLines), layout), layout.note.width, layout.note.height );
+          var id = slotSymbolId(i);
+          if (id && symbolCatalog.Melodie[id])
+        {
+            var tone = itemTone(id, boardTone[i]);
+              drawNote( ctx, id, layout.slot.offset+(i+0.5)*layout.slot.width, getLineY(tone, layout), layout.note.width, layout.note.height, tone );
+        }
     }
 }
 
 function drawSlots ( ctx, layout, itemW, itemH )
 {
     var clearEdge = layout.edge;
-    var i, x, yOffset, xxOffset, yyOffset, width;
+    var i, x, yOffset, xxOffset, yyOffset, width;		// xx/yy offsets reserve room for a clef and drop the slot box below the staff
 
 	ctx.lineWidth = 2; ctx.strokeStyle = "gainsboro";	// Properties of the Slot rectangles
 
@@ -531,8 +1029,6 @@ function drawSlots ( ctx, layout, itemW, itemH )
 	{
 		yOffset = layout.slot.y;
 
-		// Draw the slot rectangle
-//		ctx.strokeRect( xxOffset + i * width + clearEdge/2, yyOffset + yOffset, width - clearEdge, (makerMode == "Melodie") ? 2*clearEdge : itemH );
 		// Draw the slot: a closed rectangle in Ritme mode, an open-top "U" shape in Melodie mode
 		var sx = xxOffset + i * width + clearEdge/2;	// left
 		var sy = yyOffset + yOffset;					// top
@@ -551,11 +1047,11 @@ function drawSlots ( ctx, layout, itemW, itemH )
 			ctx.strokeRect( sx, sy, sw, itemH );
 
 		// Draw the selected item inside the slot
-		if (boardSlot[i] > 0 && boardSlot[i] <= nrOfItems)
+		if (slotSymbolId(i) && symbolCatalog[makerMode][slotSymbolId(i)])
 		{
 			x = xxOffset + i * width + (width - itemW) / 2;
             if (makerMode == "Ritme")
-                drawMakerImage( ctx, boardSlot[i], x, yOffset+6, itemW, itemH );
+                drawMakerImage( ctx, slotSymbolId(i), x, yOffset+6, itemW, itemH );
 		}
 		
 	}
@@ -590,55 +1086,124 @@ function closeTextSelect()
 {
     if (textSelect) { textSelect.remove(); textSelect = null; }		// Removes backdrop + picker together
 }
-function openTextSelect(slot)										// Touch-friendly picker: a row of large buttons above the slot
+// Note name picker
+//   Collapsed (9 columns): clear   | 7 natural names                | +
+//   Expanded  (8 columns): Sol/Abc | sharp/flat | 5 chromatic names | -
+//                          clear   | 7 natural names
+//   Sol/Abc and sharp/flat are toggles that show the current setting and are always marked (yellow).
+//   The left side of the picker stays in place when it expands/collapses; it grows upwards.
+var notePickerLayout = [								// role per button, in DOM order
+    "names", "accidental", "chroma", "chroma", "chroma", "chroma", "chroma", "less",
+    "clear", "natural", "natural", "natural", "natural", "natural", "natural", "natural", "more"
+];
+function chromaticNames(settings) {
+    return settings.useSolfege	? (settings.accidental == "sharp" ? settings.sharpSolfege : settings.flatSolfege)
+								: (settings.accidental == "sharp" ? settings.sharpLetters : settings.flatLetters);
+}
+function isChromaticName(label) {
+    var s = noteNameSet;
+    return !!label && [].concat(s.sharpSolfege, s.flatSolfege, s.sharpLetters, s.flatLetters).includes(label);
+}
+function updateNotePicker(picker, slot)
+{
+    var settings = noteNameSet;
+    var chroma   = chromaticNames(settings);
+    var natural  = settings.useSolfege ? settings.solfege : settings.letters;
+    var nChroma  = 0, nNatural = 0;
+
+    picker.style.gridTemplateColumns = "repeat(" + (settings.expanded ? 8 : 9) + ", minmax(60px, 1fr))";
+
+    picker.querySelectorAll("button").forEach( function(button)
+	{
+        var role = button.dataset.role, label = "", value = "", current = false, visible = true;
+        if      (role == "names")      { label = settings.useSolfege ? "sol" : "abc";        current = true; visible = settings.expanded; }
+        else if (role == "accidental") { label = settings.accidental == "sharp" ? "♯" : "♭"; current = true; visible = settings.expanded; }
+        else if (role == "chroma")     { label = value = chroma[nChroma++];   visible = settings.expanded; }
+        else if (role == "less")       { label = "▼";                         visible = settings.expanded; }
+        else if (role == "clear")      { label = "✕"; }
+        else if (role == "natural")    { label = value = natural[nNatural++]; }
+        else if (role == "more")       { label = "▲";                         visible = !settings.expanded; }
+        if (value) current = value === boardText[slot];
+
+        button.style.display = visible ? "" : "none";
+        button.textContent   = label;
+        button.dataset.value = value;
+        button.classList.toggle("current", current);
+        button.classList.toggle("clear", role == "clear");
+        if (role == "names")      button.setAttribute("aria-label", settings.useSolfege ? "Solmisatie (klik voor letters)" : "Letters (klik voor solmisatie)");
+        if (role == "accidental") button.setAttribute("aria-label", settings.accidental == "sharp" ? "Kruis (klik voor mol)" : "Mol (klik voor kruis)");
+        if (role == "more" || role == "less") {
+            button.setAttribute("aria-expanded", String(settings.expanded));
+            button.setAttribute("aria-label", role == "less" ? "Minder notennamen" : "Meer notennamen");
+        }
+    });
+}
+function openTextSelect(slot)
 {
     closeTextSelect();
+    // A chromatic name in this slot opens the upper row, so the current name is visible and marked
+    if (isChromaticName(boardText[slot])) noteNameSet.expanded = true;
     var g = computeLayout(), rect = myCanvas.getBoundingClientRect();
-
-    // Full-screen backdrop: a tap outside the picker only closes it (it does not reach the board)
+    var margin = 8;
     var backdrop = document.createElement("div");
     backdrop.className = "note-picker-backdrop";
     textSelect = backdrop;
-    backdrop.addEventListener("pointerdown", function(e) { if (e.target === backdrop) { e.preventDefault(); closeTextSelect(); myCanvas.focus(); } });
-
+    backdrop.addEventListener("pointerdown", function(e) {
+        if (e.target === backdrop) { e.preventDefault(); closeTextSelect(); drawBoard(); myCanvas.focus(); }
+    });
     var picker = document.createElement("div");
     picker.className = "note-picker";
     picker.setAttribute("role", "group");
-    picker.setAttribute("aria-label", "Solmisatie voor slot " + (slot+1));
-
-    var current = boardText[slot] || "";
-    textSettings.options.forEach(function(label) {
+    picker.setAttribute("aria-label", "Notennaam voor slot " + (slot+1));
+    notePickerLayout.forEach( function(role)
+	{
         var button = document.createElement("button");
         button.type = "button";
-        button.textContent = label || "\u2715";						// Empty option shown as a red cross (= erase)
-        button.setAttribute("aria-label", label || "leeg");
-        if (!label) button.className = "clear";
-        if (label && label === current) button.classList.add("current");
+        button.dataset.role = role;
         button.addEventListener("click", function(e) {
             e.stopPropagation();
-            boardText[slot] = label;
-            closeTextSelect(); drawBoard(); myCanvas.focus();
+            if      (role == "names")      noteNameSet.useSolfege = !noteNameSet.useSolfege;
+            else if (role == "accidental") noteNameSet.accidental = (noteNameSet.accidental == "sharp") ? "flat" : "sharp";
+            else if (role == "more" || role == "less") {
+                var oldTop = parseFloat(picker.style.top) || 0, oldHeight = picker.offsetHeight;
+                noteNameSet.expanded = (role == "more");
+                updateNotePicker(picker, slot);
+                // Left side stays in place; the picker grows/shrinks upwards so the lower row does not move
+                picker.style.top = Math.max(margin, oldTop - (picker.offsetHeight - oldHeight)) + "px";
+                var keep = picker.querySelector(role == "more" ? 'button[data-role="less"]' : 'button[data-role="more"]');
+                if (keep) keep.focus({preventScroll:true});
+                saveUserSettings();
+                return;
+            }
+            else {
+                boardText[slot] = button.dataset.value;		// Note name, or "" for clear
+                closeTextSelect(); drawBoard(); myCanvas.focus();
+                return;
+            }
+            updateNotePicker(picker, slot);
+            saveUserSettings();
         });
         picker.appendChild(button);
     });
-
     backdrop.appendChild(picker);
     document.body.appendChild(backdrop);
-
-    // Position: centred above the slot box, kept inside the visible screen; below the slot if there is no room above
-    var slotX   = rect.left + (g.slot.offset + (slot+0.5)*g.slot.width) * rect.width  / boardWidth;
-    var slotTop = rect.top  + (g.slot.extraY + g.slot.y)                * rect.height / boardHeight;
-    var slotBot = rect.top  + (g.slot.extraY + g.slot.y + 2*g.edge)     * rect.height / boardHeight;
-    var pw = picker.offsetWidth, ph = picker.offsetHeight, margin = 8;
-    var left = Math.min(Math.max(margin, slotX - pw/2), window.innerWidth - pw - margin);
-    var top  = slotTop - ph - margin;
-    if (top < margin) top = Math.min(slotBot + margin, window.innerHeight - ph - margin);
-    picker.style.left = Math.max(margin, left) + "px";
-    picker.style.top  = Math.max(margin, top)  + "px";
-
-    backdrop.addEventListener("keydown", function(e) { if (e.key === "Escape") { closeTextSelect(); myCanvas.focus(); } });
-    var focusButton = picker.querySelector("button.current") || picker.querySelector("button");
-    if (focusButton) focusButton.focus({ preventScroll: true });
+    updateNotePicker(picker, slot);
+    var slotX = rect.left + (g.slot.offset + (slot+0.5)*g.slot.width) * rect.width / boardWidth;
+    var slotTop = rect.top + (g.slot.extraY + g.slot.y) * rect.height / boardHeight;
+    var slotBot = rect.top + (g.slot.extraY + g.slot.y + 2*g.edge) * rect.height / boardHeight;
+    var pw = picker.offsetWidth, ph = picker.offsetHeight;
+    var left = Math.min(Math.max(margin, slotX-pw/2), Math.max(margin, window.innerWidth-pw-margin));
+    var top = slotTop-ph-margin;
+    if (top < margin) top = Math.min(slotBot+margin, window.innerHeight-ph-margin);
+    picker.style.left = Math.max(margin,left) + "px";
+    picker.style.top = Math.max(margin,top) + "px";
+    backdrop.addEventListener("keydown", function(e) {
+        if (e.key === "Escape") { closeTextSelect(); drawBoard(); myCanvas.focus(); }
+    });
+    var allButtons  = Array.from(picker.querySelectorAll("button"));		// Focus the current name, else the first natural name
+    var focusButton = allButtons.find(function(b) { return b.classList.contains("current") && b.dataset.value; })
+                   || picker.querySelector('button[data-role="natural"]');
+    if (focusButton) focusButton.focus({preventScroll:true});
 }
 function drawStaff ( ctx, layout, itemH )
 {
@@ -649,12 +1214,6 @@ function drawStaff ( ctx, layout, itemH )
 
 	if (makerMode == "Melodie")		// Draw the staff, centered at the height of the upper navigation arrows but the slot boxes below the staff
 	{
-		// First, artifically erase the top line of the Slot rectangle by overwriting it in white (TODO)
-//		ctx.save();
-//		ctx.lineWidth = 4; ctx.strokeStyle = "white";
-//		ctx.strokeRect( 0, yyOffset + (boardHeight*boardAlignTop - itemH/2), boardWidth, 2);
-//		ctx.restore();
-
 		ctx.beginPath();
 		ctx.lineWidth = 2; ctx.strokeStyle = "black";
 
@@ -702,9 +1261,6 @@ function drawStaff ( ctx, layout, itemH )
 
 function drawDivider ( ctx )
 {
-    var layout    = computeLayout();
-    var clearEdge = layout.edge;
-
 	ctx.save();
 	ctx.lineWidth = 5; ctx.strokeStyle = "gainsboro";		// Properties of the divider line
 	ctx.strokeRect( 0, boardDivider, boardWidth, 1 );		// Draw the top/bottom divider line
@@ -717,7 +1273,7 @@ function drawItems ( ctx, layout, itemW, itemH )
 	var width     = layout.item.width;						// Available width per slot, including spacing
     var i, x, yOffset;
 
-	for ( i = 0; i < nrOfItems; i++ )						// Draw and fill all visible slots
+	for ( i = 0; i < visibleItemCount(); i++ )				// Draw and fill all visible items (never more than selected)
 	{
 		if ( i+1 == activeItem )
 		{	// Properties of the Item rectangle, which is selected
@@ -735,13 +1291,13 @@ function drawItems ( ctx, layout, itemW, itemH )
 
 		// Draw the available item inside the selection rectangle
 		x = clearEdge + i * width + (width - itemW) / 2;
-		drawMakerImage(ctx, i+1, x, boardDivider+yOffset, itemW, itemH);
+		drawMakerImage(ctx, selectedSymbolId(makerMode, i+1), x, boardDivider+yOffset, itemW, itemH);
 	}
 }
 
 function drawMakerImage ( ctx, item, x, y, w, h )
 {
-	var img = makerImages[makerMode][item];
+	var img = imageForSymbol(makerMode, item);
 
 	if ( img && img.complete && img.naturalWidth > 0 )
 	{
@@ -759,31 +1315,65 @@ function drawMakerImage ( ctx, item, x, y, w, h )
 	}
 }
 
-function showHelp() { document.getElementById("helpPopup").classList.add   ("visible"); helpVisible = true;  }
-function hideHelp() { document.getElementById("helpPopup").classList.remove("visible"); helpVisible = false; }
-
-function drawHelp ()
+// Help popup: version and size on top, short instructions, mode buttons and a full screen switch.
+function updateHelp ()
 {
-	myCanvas.focus();
-	var ctx       = myCanvas.getContext("2d");
+	document.getElementById("helpTitle").textContent   = appTitle();
+	document.getElementById("helpVersion").textContent = appVersion;
+	document.getElementById("helpRitme"  ).classList.toggle("current", makerMode == "Ritme");
+	document.getElementById("helpMelodie").classList.toggle("current", makerMode == "Melodie");
 
-	boardDivider  = boardHeight * boardAlignDiv;	// CSS-pixel layout dimensions already set by drawBoard()
-
-	ctx.save();		// Save current context settings, to prevent changes in this function on general settings
-
-	ctx.font      = font("small", responsiveFactors().y);
-	ctx.fillStyle = "black";  ctx.textAlign = "center";  ctx.textBaseline = "middle";
-
-	ctx.fillText( "Selecteer onder een ritme/noot en plaats dat in een vak boven",               boardWidth/2, boardDivider-150 );
-	ctx.fillText( "Wis de invulregel met <Enter>, of klik 'X' (bovenaan in de hoeken)",          boardWidth/2, boardDivider-130 );
-	ctx.fillText( "-/+ verkleint/vergroot het aantal invul vakken boven",                        boardWidth/2, boardDivider-105 );
-	ctx.fillText( "</> verkleint/vergroot het aantal ritme/noten keuzes onder",                  boardWidth/2, boardDivider- 80 );
-	ctx.fillText( "Cijfer 1 t/m 9 zet direct het aantal keuzes onder",                           boardWidth/2, boardDivider- 60 );
-	ctx.fillText( "R/M schakelt tussen Ritme en Melodie modus, of klik bovenaan op "+appTitle(), boardWidth/2, boardDivider- 30 );
-	ctx.fillText( "In Melodie modus: <Spatie> = kiest sleutel, 0 = aantal notenbalk lijnen",     boardWidth/2, boardDivider- 10 );
-	ctx.fillText( '"' + appTitle() + '"  ' + appVersion,                                         boardWidth/2, boardDivider+ 20 );
+	var supported = fullscreenSupported(), active = fullscreenActive();
+	var button    = document.getElementById("helpFullscreen");
+	button.disabled    = !supported;
+	button.textContent = active ? "Volledig scherm verlaten" : "Volledig scherm";
 	
-	ctx.restore();	// Restore previous context settings, as they where saved at the beginning of this function
+	var size = " (w" + boardWidth + " h" + boardHeight + ")";
+	document.getElementById("helpFullText").textContent = (!supported ? "Volledig scherm wordt door deze browser niet ondersteund"
+		: active ? "Volledig scherm staat aan, verlaten kan ook met Esc"
+		: "Volledig scherm: zonder tabbladen, adresbalk en taakbalk") + size;	
+}
+function showHelp ()
+{
+	closeTextSelect();
+	closeSymbolSelect();
+	helpVisible = true;
+	updateHelp();
+	document.getElementById("helpPopup").classList.add("visible");
+	var current = document.getElementById(makerMode == "Ritme" ? "helpRitme" : "helpMelodie");
+	if (current.focus) current.focus({ preventScroll: true });
+	countStat("Help", "Help geopend");
+}
+function hideHelp ()
+{
+	document.getElementById("helpPopup").classList.remove("visible");
+	helpVisible = false;
+	drawBoard();
+}
+function helpChooseMode ( mode )						// Mode buttons: leave help and go straight to that mode
+{
+	document.getElementById("helpPopup").classList.remove("visible");
+	helpVisible = false;
+	selectMakerMode(mode);
+}
+
+// Full screen (like F11, but started from the app). Only allowed after a tap/click/key; Esc always leaves it.
+// The whole page goes full screen, so the popups stay visible.
+function fullscreenSupported () { var el = document.documentElement; return !!(el.requestFullscreen || el.webkitRequestFullscreen); }
+function fullscreenActive ()    { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function toggleFullscreen ()
+{
+	try {
+		var result;
+		if (fullscreenActive()) result = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+		else if (fullscreenSupported()) {
+			var el = document.documentElement;
+			result = (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+		}
+		else return;
+		if (result && result.catch) result.catch(function() {});	// Refused by the browser: nothing happens
+		countStat("Volledig", "Volledig scherm gewisseld");
+	} catch (e) { /* Not allowed here */ }
 }
 
 function getHitAreas ()
@@ -832,7 +1422,8 @@ function getHitAreas ()
 	
     for (var j = 0; j < maxNrOfItems; j++)
 	{
-        add( "item", j*g.item.hitWidth, d, g.item.hitWidth, h-d, (j < nrOfItems ? colorGreen : colorGrey), (j < nrOfItems ? "ITEM " + (j+1) : "INACTIEF"), null, j+1 );
+        var visible = visibleItemCount();
+        add( "item", j*g.item.hitWidth, d, g.item.hitWidth, h-d, (j < visible ? colorGreen : colorGrey), (j < visible ? "ITEM " + (j+1) : "INACTIEF"), null, j+1 );
     }
 	
 	return hits;
@@ -900,10 +1491,12 @@ function drawNoteAnchors ()
     ctx.strokeStyle = "red";
     ctx.lineWidth = 2;
 
-    for (var i = 0; i < nrOfItems; i++)
+    for (var i = 0; i < visibleItemCount(); i++)
     {
-        var img = makerImages.Melodie[i+1];
-        var anchor = noteAnchor[i];
+        var id = selectedSymbolId("Melodie", i+1);
+        var img = imageForSymbol("Melodie", id);
+        var info = symbolInfo(id);
+        var anchor = info && info.anchor;
         if (!img || !img.complete || img.naturalWidth <= 0 || img.naturalHeight <= 0 || !anchor) continue;
 
         // Use exactly the same aspect-ratio fit and centering as drawMakerImage().
@@ -931,9 +1524,9 @@ function userKey( key )
 	if (key == 13 || key == 88 || key == 120) { initBoard(); activeItem = 0; countStat("Wissen", "Bord gewist"); }
 
 	// 'R' (or 'r') activates Ritme Maker
-	if (key == 82 || key == 114) { helpVisible = false; selectMakerMode("Ritme");   return; }
+	if (key == 82 || key == 114) { selectMakerMode("Ritme");   return; }
 	// 'M' (or 'm') activates Melodie Maker
-	if (key == 77 || key == 109) { helpVisible = false; selectMakerMode("Melodie"); return; }
+	if (key == 77 || key == 109) { selectMakerMode("Melodie"); return; }
 
 	// <Space> to toggle between 3 and 4 slots (in Ritme mode), or select the next clef (in Melodie mode)
 	if (key == 32) { if (makerMode == "Ritme") { nrOfSlots = (nrOfSlots == 4) ? 3 : 4 } else { clefIndex = (clefIndex + 1) % (clefs.length + 1) }; countStat("Sleutel", "Sleutel " + clefIndex + " gekozen") }
@@ -949,18 +1542,30 @@ function userKey( key )
 	if (key == 43 || key == 61) { nrOfSlots = Math.min(maxNrOfSlots, nrOfSlots+1); countStat("Slots", "Slots verhoogd #" + nrOfSlots) }
 
 	// '1', '2', '3' ... '9' to select the nr of available Items (Rhythm/Note)
-	if (key >= 49 && key <= 48+maxNrOfItems) { nrOfItems = key-48; countStat("Items", "Items gewijzigd #" + nrOfItems) }
+	if (key >= 49 && key <= 57) { nrOfItems = Math.min(key-48, selectedCount(makerMode)); countStat("Items", "Items gewijzigd #" + nrOfItems) }
 
 	// '<' (or ',') to decrease the nr of Items, with hard stop at min
-	if (key == 60 || key == 44) { nrOfItems = (nrOfItems > 1) ? nrOfItems-1 : nrOfItems; countStat("Items", "Items verlaagd #" + nrOfItems) }
+	if (key == 60 || key == 44) { nrOfItems = Math.max(minNrOfItems, Math.min(nrOfItems, selectedCount(makerMode)) - 1); countStat("Items", "Items verlaagd #" + nrOfItems) }
 
 	// '>' or '.' to increase the nr of Items, with hard stop at max
-	if (key == 62 || key == 46) { nrOfItems = (nrOfItems < maxNrOfItems) ? nrOfItems+1 : nrOfItems; countStat("Items", "Items verhoogd #" + nrOfItems) }
+	if (key == 62 || key == 46) { nrOfItems = Math.min(nrOfItems+1, maxNrOfItems, selectedCount(makerMode)); countStat("Items", "Items verhoogd #" + nrOfItems) }
+
+	// Keep the selected item valid when the visible row becomes shorter
+	if (activeItem > visibleItemCount()) activeItem = 0;
+
+	// 'S' (or 's') opens the symbol selection for the current mode
+	if (key == 83 || key == 115) { drawBoard(); openSymbolSelect(); return; }
 
 	if (debugOn >= 2) { document.getElementById("debuglog2").innerHTML = "2) userKey( '" + key + "' ) max#S " + maxNrOfSlots + " #S " + nrOfSlots + " max#I " + maxNrOfItems + " #I " + nrOfItems }
 
 	// '?' to show help screen, otherwise redraw full board
-	if (key == 63 && !helpVisible) { helpVisible = true; countStat("Help", "Help geopend"); } else { helpVisible = false; }; drawBoard();		// TODO: future use of Help popup window
+	drawBoard();
+
+	// '?' opens the help popup
+	if (key == 63) { showHelp(); return; }
+
+	// 'F' (or 'f') toggles full screen
+	if (key == 70 || key == 102) { toggleFullscreen(); return; }
 
 	// '/' or '\' to show the clickable areas
 	if (key == 47 || key == 92) { drawClickableAreas(); countStat("Debug", "Klik gebieden getoond") }	// Temporary debug overlay of clickable areas
@@ -1008,11 +1613,11 @@ function notePointerDown (event)
     else if (hit.id == "slot")
     {
         var slot = hit.index-1;
-        if (boardSlot[slot] > 0)
+        if (slotSymbolId(slot))
         {
             var layout = computeLayout();
             var anchorX = layout.slot.offset + (slot+0.5)*layout.slot.width;
-            var anchorY = getLineY(Math.min(boardTone[slot],2*nrOfStaffLines),layout);
+            var anchorY = getLineY(itemTone(slotSymbolId(slot), boardTone[slot]),layout);
             var near = Math.abs(pos.x-anchorX) <= pointerSettings.anchorProximity &&
                        Math.abs(pos.y-anchorY) <= pointerSettings.anchorProximity;
             activeNotePointer = { id:event.pointerId, slot:slot, x:pos.x, y:pos.y,
@@ -1020,7 +1625,7 @@ function notePointerDown (event)
         }
         else if (activeItem > 0)
         {
-            boardSlot[slot] = activeItem;
+            boardSlot[slot] = selectedSymbolId(makerMode, activeItem);
             boardTone[slot] = getNearestLinePos(pos.y, computeLayout());
             countItemPlaced();
             activeNotePointer = { id:event.pointerId, slot:slot, x:pos.x, y:pos.y,
@@ -1064,7 +1669,6 @@ function notePointerEnd (event)
     if (event.type != "pointercancel") notePointerMove(event);
     if (clef)
     {
-//      if (!state.dragging) clefIndex = (clefIndex+1) % (clefs.length+1);
         activeClefPointer = null;
         drawBoard();
     }
@@ -1094,7 +1698,7 @@ function userInput( event )
             } else {
                 if (pendingTextClick) { clearTimeout(pendingTextClick.timer); pendingTextClick.fire(); }
                 var saved = { slot:slot, fire:function() { bypassTextClick = true; userInput(event); bypassTextClick = false; } };
-                saved.timer = setTimeout(function() { if (pendingTextClick === saved) pendingTextClick = null; saved.fire(); }, textSettings.doubleClickTime);
+                saved.timer = setTimeout(function() { if (pendingTextClick === saved) pendingTextClick = null; saved.fire(); }, doubleClickTime);
                 pendingTextClick = saved;
             }
             return;
@@ -1102,8 +1706,9 @@ function userInput( event )
     }
 
     if (suppressNoteClick) { suppressNoteClick = false; return; }
+    if (suppressItemClick) { suppressItemClick = false; return; }
 
-    var x = event.offsetX, y = event.offsetY;	// Location on the board
+    var pos = pointerPosition(event), x = pos.x, y = pos.y;	// Location on the board (same calculation as pointer events)
     var hit = hitAreaAt(x, y);
     var group = 0, index = 0, key = 0xFF;
  
@@ -1112,13 +1717,6 @@ function userInput( event )
 
     if (hit)
     {
-        if (hit.id == "title" && helpVisible)
-        {
-			helpVisible = false;
-			selectMakerMode((makerMode == "Ritme") ? "Melodie" : "Ritme");
-			return;
-        }
-
         if (hit.key != null)
         {
             userKey(hit.key);
@@ -1135,10 +1733,10 @@ function userInput( event )
         {
             group = 1;
             index = hit.index;
-            if (boardSlot[index-1] > 0) { boardSlot[index-1] = 0; boardTone[index-1] = 0; }
+            if (slotSymbolId(index-1)) { boardSlot[index-1] = 0; boardTone[index-1] = 0; }
             else if (activeItem > 0)
             {
-				boardSlot[index-1] = activeItem;
+				boardSlot[index-1] = selectedSymbolId(makerMode, activeItem);
 				countItemPlaced();
 				if (makerMode == "Melodie") { boardTone[index-1] = getNearestLinePos(y, computeLayout()); }
 			}
@@ -1147,7 +1745,7 @@ function userInput( event )
         {
             group = 2;
             index = hit.index;
-            activeItem = (index <= nrOfItems) ? index : 0;
+            activeItem = (index <= visibleItemCount()) ? index : 0;
         }
     }
 	
@@ -1162,11 +1760,7 @@ function userInput( event )
 
 <p id="debuglog1"></p>
 <p id="debuglog2"></p>
-<p id="debuglog3"></p>
 <p id="debuglog4"></p>
-<p id="debuglog5"></p>
-<p id="debuglog6"></p>
-<p id="debuglog7"></p>
 <p id="debuglog"></p>
 
 <!-- <address>"Ritme Maker" by Anouk Zwanenberg - HTML programming by Ric Zwanenberg (April 2024)</address> -->
