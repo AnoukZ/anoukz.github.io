@@ -9,6 +9,11 @@
 		@font-face			{ font-family: "Comic Relief"; src: url("comic-relief-v2-latin-regular.woff2") format("woff2"); font-style: normal; font-weight: 400; font-display: swap; }
 		@font-face			{ font-family: "Comic Relief"; src: url("comic-relief-v2-latin-700.woff2")     format("woff2"); font-style: normal; font-weight: 700; font-display: swap; }
 		 body               { color: white; background-color: black }
+		 body > img         { display: none; }			/* Source images: still load and can be drawn, but take no line on the page */
+		#myCanvas           { display: block; }			/* No baseline gap under the canvas */
+		/* Debug panel (?debug=#&panel): fixed overlay, lets touches through */
+		.debug-panel        { position: fixed; left: 8px; bottom: 8px; z-index: 3000; max-width: calc(100vw - 32px); padding: 4px 8px; pointer-events: none;
+							  background: rgba(0, 0, 0, 0.65); color: lime; font: 12px/1.3 monospace; white-space: pre-wrap; border-radius: 6px; }
 		/* Help popup (same look as the symbol picker) */
 		.help-popup         { display: none; position: fixed; inset: 0; z-index: 1000; background: rgba(0, 0, 0, 0.10); align-items: center; justify-content: center; touch-action: manipulation; }
 		.help-popup.visible { display: flex; }
@@ -70,7 +75,18 @@
 </head>
 
 <body>
-<small><i id="versionLine">Ritme/Melodie Maker</i></small>
+<small><i id="versionLine">Ritme/Melodie Maker wordt gestart…</i></small>
+<script>
+var appVersion = "(December 2026; v261220q)";	// Single location for the version text; kept here so it is visible even when the main script fails
+window.onerror = function(msg, src, line)		// Any error (also a syntax error in the main script): show the version line with the message
+{
+	var v = document.getElementById("versionLine");
+	if (!v) return;
+	v.style.display = "";
+	v.textContent = "Ritme/Melodie Maker " + appVersion + " – FOUT op regel " + line + ": " + msg;
+	if (typeof dbg == "function") dbg(1, "FOUT regel " + line + ": " + msg);	// Also in the debug panel (when the main script runs)
+};
+</script>
 
 <!-- Define create and display image/canvas (png images must be in same directory as this html) -->
 
@@ -164,12 +180,12 @@
 // *** GLOBALS ****************************************
 // ****************************************************
 
-var appVersion      = "(December 2026; v261220n)";	// Single location for the version text (also shown in help)
 var makerMode       = "Ritme";						// Shared mode for "Ritme" Maker and "Melodie" Maker (or set via url param ?mode=Melodie)
 var helpVisible     = false;						// Show visible help text on startup
 
 var debugOn         = 0;							// Activates all debug logging, 0: logging OFF, x: level 'x' logging ON (max 7) (or set via url param ?debug=#)
-var debugLog        = "Info:";						// Used for debug logging only
+var debugPanel      = false;						// Also show debug lines in an on-screen panel (url param ?debug=#&panel)
+var debugLines      = [];							// Last lines shown in the debug panel
 
 var myCanvas        = document.getElementById("myCanvas");	// Explicit reference instead of implicit global
 
@@ -216,12 +232,12 @@ var noteNameSet     = {
 						flatLetters : ["Des", "Es",  "Ges", "As",  "Bes"]
 					  };
 var maxNrOfSlots    = 8;							// Max number of slots (areas where an object can be placed) at the top half of the screen
-var nrOfSlots       = 7;							// Number of displayed/selectable slots (or set via url param ?slots=#)
+var nrOfSlots       = 4;							// Number of displayed/selectable slots (or set via url param ?slots=#)
 var maxNrOfItems    = 10;							// Max number of displayable Items (Rhythms/Notes) at the bottom half of the screen
-var nrOfItems       = 1;							// Number of displayed/selectable Items (or set via url param ?items=#)
+var nrOfItems       = 2;							// Number of displayed/selectable Items (or set via url param ?items=#)
 var activeItem      = 0;							// Indicates the Item (either a rhythm or a note) that is selected
 var minNrOfItems    = 1;							// At least one symbol stays selected
-var nrOfStaffLines  = 3;							// Number of staff lines: 1 through 5 (or set via url param ?staff=#)
+var nrOfStaffLines  = 5;							// Number of staff lines: 1 through 5 (or set via url param ?staff=#)
 var clefIndex       = 0;							// 0: None, 1: G clef, 2: F clef, 3: C clef 4: P clef 5: Do clef (or set via url param ?clef=#)
 
 // Persistent user settings (localStorage). The runtime variables above are the working values;
@@ -241,7 +257,7 @@ var userSettings = {
     accidental: noteNameSet.accidental,
     noteNamesExpanded: noteNameSet.expanded,
     selectedItems: {
-        Ritme: Array.from({length:10}, function(_, i) { return "Ritme" + String(i+1).padStart(2,"0"); }),
+        Ritme  : Array.from({length:10}, function(_, i) { return "Ritme"   + String(i+1).padStart(2,"0"); }),
         Melodie: Array.from({length:10}, function(_, i) { return "Melodie" + String(i+1).padStart(2,"0"); })
     }
 };
@@ -687,16 +703,16 @@ window.onload = function()
 {
     loadUserSettings();
     var urlParam = new URLSearchParams(window.location.search);
-	var urlValue;		    // Optional URL '?' parameters: debug=4&mode=Melodie&slots=6&items=8
+	var urlValue;		    // Optional URL '?' parameters: debug=4&panel&mode=Melodie&slots=6&items=8
 
-	urlValue = urlParam.get("debug"); if (urlValue !== null && /^\d{1,2}$/.test(urlValue)) { debugOn   = Number(urlValue); }
-	urlValue = urlParam.get("mode" ); if (urlValue == "Ritme" || urlValue == "Melodie")  { makerMode = urlValue          }
-	urlValue = urlParam.get("slots"); if (urlValue !== null && /^\d{1,2}$/.test(urlValue) && urlValue >= 2 && urlValue <= maxNrOfSlots) { nrOfSlots      = Number(urlValue); }
-	urlValue = urlParam.get("items"); if (urlValue !== null && /^\d{1,2}$/.test(urlValue) && urlValue >= 1 && urlValue <= maxNrOfItems) { nrOfItems      = Number(urlValue); }
-	urlValue = urlParam.get("clef" ); if (urlValue !== null && /^\d{1,2}$/.test(urlValue) && urlValue >= 0 && urlValue <= clefs.length) { clefIndex      = Number(urlValue); }
-	urlValue = urlParam.get("staff"); if (urlValue !== null && /^\d{1,2}$/.test(urlValue) && urlValue >= 1 && urlValue <= 5)            { nrOfStaffLines = Number(urlValue); }
+	urlValue   = urlParam.get("mode" ); if (urlValue == "Ritme" || urlValue == "Melodie")                                                 { makerMode      = urlValue          }
+	urlValue   = urlParam.get("slots"); if (urlValue !== null && /^\d{1,2}$/.test(urlValue) && urlValue >= 2 && urlValue <= maxNrOfSlots) { nrOfSlots      = Number(urlValue); }
+	urlValue   = urlParam.get("items"); if (urlValue !== null && /^\d{1,2}$/.test(urlValue) && urlValue >= 1 && urlValue <= maxNrOfItems) { nrOfItems      = Number(urlValue); }
+	urlValue   = urlParam.get("clef" ); if (urlValue !== null && /^\d{1,2}$/.test(urlValue) && urlValue >= 0 && urlValue <= clefs.length) { clefIndex      = Number(urlValue); }
+	urlValue   = urlParam.get("staff"); if (urlValue !== null && /^\d{1,2}$/.test(urlValue) && urlValue >= 1 && urlValue <= 5)            { nrOfStaffLines = Number(urlValue); }
+	urlValue   = urlParam.get("debug"); if (urlValue !== null && /^\d{1,2}$/.test(urlValue))                                              { debugOn        = Number(urlValue); }
+	debugPanel = urlParam.has("panel");
 
-	updateMakerLabel();
 
 	countStat("Versie", "Versie " + appVersion.match(/v\w+/)[0]);	// Which version is used
 	countStat("Modus", makerMode + " Maker gebruikt");				// Start mode (also via ?mode=)
@@ -745,8 +761,9 @@ window.onload = function()
 	document.addEventListener("webkitfullscreenchange", function() { if (helpVisible) updateHelp(); });
 
 
-	if (debugOn >= 7) logDimensions();
+	logDimensions();
 	
+	document.getElementById("versionLine").style.display = "none";	// Started without errors: hide the version line, the canvas gets the space
 	initBoard();
     settingsReady = true;
 	drawBoard();
@@ -768,7 +785,7 @@ window.onresize = function()
     updateMakerLabel();
     if (helpVisible) updateHelp();						// Help stays open (e.g. switching to full screen); refresh its size
 
-    if (debugOn >= 7) logDimensions();
+    logDimensions();
 }
 
 
@@ -793,19 +810,33 @@ function selectMakerMode ( mode )
 	drawBoard();
 }
 
+function dbg ( level, ...parts )		// Debug logging (level 1..7, url param ?debug=#): console always, on-screen panel with ?debug=#&panel
+{
+	if (debugOn < level) return;
+	console.log("[" + level + "]", ...parts);
+	if (!debugPanel) return;
+
+	var text = "[" + level + "] " + parts.map(function(p) { return (typeof p == "object") ? JSON.stringify(p) : String(p); }).join(" ");
+	debugLines.push(text);
+	if (debugLines.length > 10) debugLines.shift();							// Keep the last 10 lines
+
+	var panel = document.getElementById("debugPanel");
+	if (!panel) { panel = document.createElement("div"); panel.id = "debugPanel"; panel.className = "debug-panel"; document.body.appendChild(panel); }
+	panel.textContent = "Debug:" + debugOn + "\n" + debugLines.join("\n");
+}
+
 function logDimensions ()				// Log dimensions of board, window and screen size
 {
-	debugLog  = "Info:";
-	debugLog += " boardW:"        + boardWidth        + ",H:" + boardHeight
-	debugLog += " window.innerW:" + window.innerWidth + ",H:" + window.innerHeight;
-	debugLog += " screen.availW:" + screen.availWidth + ",H:" + screen.availHeight; // minus taskbar
-	debugLog += " screen.W:"      + screen.width      + ",H:" + screen.height;      // full physical screen
+	dbg(7, "dimensions", { board:  [boardWidth,         boardHeight],
+	                       window: [window.innerWidth,  window.innerHeight],
+	                       avail:  [screen.availWidth,  screen.availHeight],		// minus taskbar
+	                       screen: [screen.width,       screen.height] });		// full physical screen
 }
 
 function initBoard ()
 {
     closeTextSelect();
-	if (debugOn >= 6) { debugLog += " initBoard()"; document.getElementById("debuglog").innerHTML = debugLog; }
+	dbg(6, "initBoard()");
 
 	boardSlot = []; // Clear the board by setting 'item index' to 0 for each slot
 	for ( var i = 0; i < maxNrOfSlots ; i++ ) { boardSlot[i] = 0; boardTone[i] = 0; boardText[i] = ""; }
@@ -880,7 +911,7 @@ function drawBoard ()
 
 	// Layout uses CSS pixels; backing store uses device pixels.
 	boardWidth  = Math.max( canvasSettings.minWidth,  window.innerWidth  -   clearEdge );
-	boardHeight = Math.max( canvasSettings.minHeight, window.innerHeight - 3*clearEdge );
+	boardHeight = Math.max( canvasSettings.minHeight, window.innerHeight - clearEdge );	// Same as the width: body margin 8+8 = 16 < 20
 
 	var dpr = Math.min(window.devicePixelRatio || 1, canvasSettings.maxDpr);
 	myCanvas.style.width  = boardWidth  + "px";
@@ -896,7 +927,7 @@ function drawBoard ()
     var itemH    = layout.image.height;
     boardDivider = layout.divider;
 
-	if (debugOn >= 4) { document.getElementById("debuglog4").innerHTML = "4) drawBoard() boardWidth:" + boardWidth + ", boardHeight:" + boardHeight + " itemWidth:" + itemW + ", itemHeight:" + itemH + " scale:" + layout.image.scale.toFixed(2); }
+	dbg(4, "drawBoard()", { boardWidth: boardWidth, boardHeight: boardHeight, itemW: itemW, itemH: itemH, scale: layout.image.scale.toFixed(2) });
 
 	ctx.save();		// Save current context settings, to prevent changes in this function on general settings
 
@@ -909,9 +940,6 @@ function drawBoard ()
 	drawItems  ( ctx, layout, itemW, itemH );
 
 	ctx.restore();	// Restore previous context settings, as they where saved at the beginning of this function
-
-	if (debugOn >= 6) { document.getElementById("debuglog").innerHTML = debugLog; }
-
 }
 
 function drawHeader ( ctx, layout )							// Drawing sections share the geometry calculated by computeLayout()
@@ -1556,7 +1584,7 @@ function userKey( key )
 	// 'S' (or 's') opens the symbol selection for the current mode
 	if (key == 83 || key == 115) { drawBoard(); openSymbolSelect(); return; }
 
-	if (debugOn >= 2) { document.getElementById("debuglog2").innerHTML = "2) userKey( '" + key + "' ) max#S " + maxNrOfSlots + " #S " + nrOfSlots + " max#I " + maxNrOfItems + " #I " + nrOfItems }
+	dbg(2, "userKey('" + String.fromCharCode(key) + "' " + key + ")", { slots: nrOfSlots + "/" + maxNrOfSlots, items: nrOfItems + "/" + maxNrOfItems });
 
 	// '?' to show help screen, otherwise redraw full board
 	drawBoard();
@@ -1583,7 +1611,7 @@ function userKeyInput( event )
 
 	if (key == 32) { event.preventDefault() }							// <Space> must not scroll the page
 
-	if (debugOn >= 6) { debugLog += " '" + key + "'"; document.getElementById("debuglog").innerHTML = debugLog }
+	dbg(6, "keydown", event.key);
 
 	userKey( key );
 }
@@ -1712,8 +1740,6 @@ function userInput( event )
     var hit = hitAreaAt(x, y);
     var group = 0, index = 0, key = 0xFF;
  
-	var debugText = " X" + x + " Y" + y;
-    if (debugOn >= 1) { document.getElementById("debuglog").innerHTML = debugLog; }
 
     if (hit)
     {
@@ -1749,8 +1775,7 @@ function userInput( event )
         }
     }
 	
-    debugText += " G" + group + " I" + index + " a" + activeItem + " key '" + key + "'" + " boardSlot[] " + boardSlot;
-    if (debugOn >= 1) { document.getElementById("debuglog1").innerHTML = "1) userInput() " + debugText; }
+    dbg(1, "userInput()", { x: Math.round(x), y: Math.round(y), hit: hit ? hit.id : "-", group: group, index: index, activeItem: activeItem, boardSlot: boardSlot.join(",") });
 
     helpVisible = false;
     drawBoard();
@@ -1758,10 +1783,6 @@ function userInput( event )
 
 </script>
 
-<p id="debuglog1"></p>
-<p id="debuglog2"></p>
-<p id="debuglog4"></p>
-<p id="debuglog"></p>
 
 <!-- <address>"Ritme Maker" by Anouk Zwanenberg - HTML programming by Ric Zwanenberg (April 2024)</address> -->
 
