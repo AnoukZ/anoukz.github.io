@@ -77,7 +77,7 @@
 <body>
 <small><i id="versionLine">Ritme/Melodie Maker wordt gestart…</i></small>
 <script>
-var appVersion = "(December 2026; v261220q)";	// Single location for the version text; kept here so it is visible even when the main script fails
+var appVersion = "(December 2026; v261220t)";	// Single location for the version text; kept here so it is visible even when the main script fails
 window.onerror = function(msg, src, line)		// Any error (also a syntax error in the main script): show the version line with the message
 {
 	var v = document.getElementById("versionLine");
@@ -88,29 +88,7 @@ window.onerror = function(msg, src, line)		// Any error (also a syntax error in 
 };
 </script>
 
-<!-- Define create and display image/canvas (png images must be in same directory as this html) -->
-
-<img    id="RitmeImage01"    width=0 height=0  src="Ritme01.png"    alt="Ritme01.png missing">
-<img    id="RitmeImage02"    width=0 height=0  src="Ritme02.png"    alt="Ritme02.png missing">
-<img    id="RitmeImage03"    width=0 height=0  src="Ritme03.png"    alt="Ritme03.png missing">
-<img    id="RitmeImage04"    width=0 height=0  src="Ritme04.png"    alt="Ritme04.png missing">
-<img    id="RitmeImage05"    width=0 height=0  src="Ritme05.png"    alt="Ritme05.png missing">
-<img    id="RitmeImage06"    width=0 height=0  src="Ritme06.png"    alt="Ritme06.png missing">
-<img    id="RitmeImage07"    width=0 height=0  src="Ritme07.png"    alt="Ritme07.png missing">
-<img    id="RitmeImage08"    width=0 height=0  src="Ritme08.png"    alt="Ritme08.png missing">
-<img    id="RitmeImage09"    width=0 height=0  src="Ritme09.png"    alt="Ritme09.png missing">
-<img    id="RitmeImage10"    width=0 height=0  src="Ritme10.png"    alt="Ritme10.png missing">
-
-<img    id="MelodieImage01"  width=0 height=0  src="Melodie01.png"  alt="Melodie01.png missing">
-<img    id="MelodieImage02"  width=0 height=0  src="Melodie02.png"  alt="Melodie02.png missing">
-<img    id="MelodieImage03"  width=0 height=0  src="Melodie03.png"  alt="Melodie03.png missing">
-<img    id="MelodieImage04"  width=0 height=0  src="Melodie04.png"  alt="Melodie04.png missing">
-<img    id="MelodieImage05"  width=0 height=0  src="Melodie05.png"  alt="Melodie05.png missing">
-<img    id="MelodieImage06"  width=0 height=0  src="Melodie06.png"  alt="Melodie06.png missing">
-<img    id="MelodieImage07"  width=0 height=0  src="Melodie07.png"  alt="Melodie07.png missing">
-<img    id="MelodieImage08"  width=0 height=0  src="Melodie08.png"  alt="Melodie08.png missing">
-<img    id="MelodieImage09"  width=0 height=0  src="Melodie09.png"  alt="Melodie09.png missing">
-<img    id="MelodieImage10"  width=0 height=0  src="Melodie10.png"  alt="Melodie10.png missing">
+<!-- Clef and icon images (png images must be in same directory as this html). Symbol images are loaded from symbolLibrary. -->
 
 <img    id="ClefG"           width=0 height=0  src="Sleutel-G.png"  alt="Sleutel-G.png missing">
 <img    id="ClefF"           width=0 height=0  src="Sleutel-F.png"  alt="Sleutel-F.png missing">
@@ -225,11 +203,10 @@ var noteNameSet     = {
 						expanded    : false,							// Upper row (Sol/ABC, sharp/flat, chromatic names) visible; remembered between sessions
 						accidental  : "sharp",
 						solfege     : ["Do", "Re", "Mi", "Fa", "So", "La", "Ti"],
+						solfegeSharp: ["Di", "Ri", "Fi", "Si", "Li"],
+						solfegeFlat : ["Ra", "Me", "Se", "Le", "Te"],
 						letters     : ["C",  "D",  "E",  "F",  "G",  "A",  "B" ],
-						sharpSolfege: ["Di", "Ri", "Fi", "Si", "Li"],
-						flatSolfege : ["Ra", "Me", "Se", "Le", "Te"],
-						sharpLetters: ["Cis", "Dis", "Fis", "Gis", "Ais"],
-						flatLetters : ["Des", "Es",  "Ges", "As",  "Bes"]
+						lettersFlat : ["Des", "Es",  "Ges", "As",  "Bes"]
 					  };
 var maxNrOfSlots    = 8;							// Max number of slots (areas where an object can be placed) at the top half of the screen
 var nrOfSlots       = 4;							// Number of displayed/selectable slots (or set via url param ?slots=#)
@@ -242,6 +219,7 @@ var clefIndex       = 0;							// 0: None, 1: G clef, 2: F clef, 3: C clef 4: P 
 
 // Persistent user settings (localStorage). The runtime variables above are the working values;
 // userSettings is the snapshot that is saved (syncSettingsFromRuntime) and restored (loadUserSettings).
+var settingsReady = false;							// true once the app has started: saving settings and redraws are allowed
 var appConfig = {
     storageKey: "RitmeMaker.Settings",
     settingsVersion: 1
@@ -256,66 +234,102 @@ var userSettings = {
     useSolfege: noteNameSet.useSolfege,
     accidental: noteNameSet.accidental,
     noteNamesExpanded: noteNameSet.expanded,
-    selectedItems: {
-        Ritme  : Array.from({length:10}, function(_, i) { return "Ritme"   + String(i+1).padStart(2,"0"); }),
-        Melodie: Array.from({length:10}, function(_, i) { return "Melodie" + String(i+1).padStart(2,"0"); })
-    }
+    selectedItems: { Ritme: [], Melodie: [] }			// Filled with defaultSymbols once the catalog is built
 };
-// Stable symbol identifiers separate catalog identity from selection position.
-var symbolCatalog = { Ritme: {}, Melodie: {} };
-for (var catalogMode of ["Ritme", "Melodie"]) {
-    for (var catalogIndex = 1; catalogIndex <= 10; catalogIndex++) {
-        var catalogId = catalogMode + String(catalogIndex).padStart(2, "0");
-        symbolCatalog[catalogMode][catalogId] = {
-            id: catalogId,
-            imageId: catalogMode + "Image" + String(catalogIndex).padStart(2, "0"),
-            type: catalogMode == "Melodie" ? (catalogIndex <= 5 ? "note" : catalogIndex <= 8 ? "rest" : "accidental") : "rhythm",
-            infoIndex: catalogMode == "Melodie" ? catalogIndex-1 : null
-        };
-    }
-}
-// Future library assets. These entries do not change the current ten-item selections.
-// Variants ending in b are alternative artwork, not independent selectable symbols.
-// New melody entries remain inactive until their anchor and musical properties are defined.
-var futureSymbolAssets = {
-    Ritme: ["Ritme00.png"],
-    Melodie: [
-        "Noot-00.png", "Noot-01.png", "Noot-02.png", "Noot-02b.png",
-        "Noot-04.png", "Noot-04b.png", "Noot-08.png", "Noot-08b.png",
-        "Noot-16.png", "Noot-16b.png", "Noot-plus.png",
-        "Rust-1.png", "Rust-4.png", "Rust-8.png", "Rust-16.png",
-        "Voorteken-herstel.png", "Voorteken-kruis.png", "Voorteken-mol.png"
-    ]
+// ****************************************************
+// *** SYMBOL LIBRARY **********************************
+// ****************************************************
+// symbolLibrary is the single source for every selectable symbol: one line per symbol.
+// The order is the order in the symbol picker. To add a symbol: put the PNG next to this html and add one line.
+//   id     : stable name (= file name without .png); used in saved selections and statistics ("Symbool-<id>")
+//   file   : PNG file (default: id + ".png")
+//   type   : Ritme: "rhythm" | Melodie: "note", "dot", "rest", "accidental"
+//   anchor : (Melodie) notehead or centre as fraction of the PNG; this point is placed on the staff position. Required in Melodie.
+//   stem   : (note) true = stem up in the image; shown stem-down from the middle line upwards
+//   down   : (note) dedicated stem-down artwork { file, anchor }; without it the image is mirrored vertically
+//   line   : (rest) fixed position in half staff-spaces relative to the middle line (0 = middle line, +2 = one line higher)
+//   scale  : drawing size on the staff relative to a note (default 1; accidentals 0.5)
+//   ready  : false = not selectable yet (artwork or properties not finished)
+
+var symbolLibrary = {
+	Ritme: [
+		{ id: "Ritme01" }, { id: "Ritme02" }, { id: "Ritme03" }, { id: "Ritme04" }, { id: "Ritme05" },
+		{ id: "Ritme06" }, { id: "Ritme07" }, { id: "Ritme08" }, { id: "Ritme09" }, { id: "Ritme10" }
+	],
+	Melodie: [
+		{ id: "Noot-00",           type: "note",       stem: false, anchor: { x: 0.45, y: 0.82 } },											// Notehead only
+		{ id: "Noot-01",           type: "note",       stem: false, anchor: { x: 0.46, y: 0.81 } },											// Whole note
+		{ id: "Noot-02",           type: "note",       stem: true,  anchor: { x: 0.45, y: 0.81 }, down: { file: "Noot-02b.png", anchor: { x: 0.55, y: 0.18 } } },	// Half note
+		{ id: "Noot-04",           type: "note",       stem: true,  anchor: { x: 0.45, y: 0.80 }, down: { file: "Noot-04b.png", anchor: { x: 0.55, y: 0.20 } } },	// Quarter note
+		{ id: "Noot-08",           type: "note",       stem: true,  anchor: { x: 0.38, y: 0.80 }, down: { file: "Noot-08b.png", anchor: { x: 0.65, y: 0.20 } } },	// Eighth note
+		{ id: "Noot-16",           type: "note",       stem: true,  anchor: { x: 0.38, y: 0.79 }, down: { file: "Noot-16b.png", anchor: { x: 0.65, y: 0.22 } } },	// Sixteenth note
+		{ id: "Noot-plus",         type: "dot",                     anchor: { x: 0.50, y: 0.50 } },											// Dot: +half duration (artwork is already small)
+		{ id: "Rust-01",           type: "rest",       line: 2,     anchor: { x: 0.50, y: 0.33 } },											// Whole rest: hangs below the 4th line
+		{ id: "Rust-02",           type: "rest",       line: 0,     anchor: { x: 0.50, y: 0.67 } },											// Half  rest: stands on the 3rd line
+		{ id: "Rust-04",           type: "rest",       line: 0,     anchor: { x: 0.50, y: 0.50 } },
+		{ id: "Rust-08",           type: "rest",       line: 0,     anchor: { x: 0.50, y: 0.50 } },
+		{ id: "Rust-16",           type: "rest",       line: 0,     anchor: { x: 0.50, y: 0.50 } },
+		{ id: "Voorteken-kruis",   type: "accidental", scale: 0.5,  anchor: { x: 0.55, y: 0.50 } },
+		{ id: "Voorteken-mol",     type: "accidental", scale: 0.5,  anchor: { x: 0.50, y: 0.70 } },
+		{ id: "Voorteken-herstel", type: "accidental", scale: 0.5,  anchor: { x: 0.51, y: 0.50 } }
+	]
 };
-// Supporting library artwork (not selectable symbols): Cijfer-2..8, Icon-Cleff1/2, Icon-StaffLines, Sleutel-C/F/G/P.
-function registerFutureSymbol(mode, filename, type) {
-    var id = filename.replace(/\.png$/i, "");
-    if (symbolCatalog[mode][id]) return;
-    symbolCatalog[mode][id] = {
-        id: id, filename: filename, type: type,
-        imageId: null, infoIndex: null, ready: false
-    };
+var defaultSymbols = {									// Standard selection per mode (button "Standaard" in the symbol picker)
+	Ritme  : ["Ritme01", "Ritme02", "Ritme03", "Ritme04", "Ritme05", "Ritme06", "Ritme07", "Ritme08", "Ritme09", "Ritme10"],
+	Melodie: ["Noot-00", "Noot-02", "Noot-04", "Noot-08", "Noot-16", "Rust-04", "Rust-08", "Rust-16", "Voorteken-kruis", "Voorteken-mol"]
+};
+var legacySymbolIds = {									// Old ids (up to v261220s) in saved selections -> new ids
+	Melodie01: "Noot-00", Melodie02: "Noot-02", Melodie03: "Noot-04", Melodie04: "Noot-08", Melodie05: "Noot-16",
+	Melodie06: "Rust-04", Melodie07: "Rust-08", Melodie08: "Rust-16", Melodie09: "Voorteken-kruis", Melodie10: "Voorteken-mol"
+};
+
+// Runtime catalog, built from the library: symbolCatalog[mode][id] = library entry + loaded image(s)
+var symbolCatalog = buildSymbolCatalog(symbolLibrary);
+
+function buildSymbolCatalog ( library )
+{
+	var types   = { Ritme: ["rhythm"], Melodie: ["note", "dot", "rest", "accidental"] };
+	var catalog = { Ritme: {}, Melodie: {} };
+	for (var mode of ["Ritme", "Melodie"])
+	{
+		library[mode].forEach(function(entry, order)
+		{
+			var symbol = Object.assign({ type: (mode == "Ritme") ? "rhythm" : "note", file: entry.id + ".png", ready: true }, entry, { mode: mode, order: order });
+			var problem = catalog[mode][symbol.id]             ? "dubbele id"
+			            : types[mode].indexOf(symbol.type) < 0 ? "onbekend type '" + symbol.type + "'"
+			            : (mode == "Melodie" && !symbol.anchor) ? "geen anchor" : "";
+			if (problem) { symbol.ready = false; console.warn("Symbool " + symbol.id + ": " + problem + " (niet kiesbaar)"); }
+			symbol.image = loadSymbolImage(symbol.file, symbol.id);
+			if (symbol.down) symbol.downImage = loadSymbolImage(symbol.down.file, symbol.id + " (steel omlaag)");
+			if (!catalog[mode][symbol.id]) catalog[mode][symbol.id] = symbol;
+		});
+	}
+	return catalog;
 }
-for (var futureFile of futureSymbolAssets.Ritme)
-    registerFutureSymbol("Ritme", futureFile, "rhythm");
-for (var futureFile of futureSymbolAssets.Melodie) {
-    if (/b\.png$/i.test(futureFile)) continue;
-    var futureType = futureFile.startsWith("Noot-") ? "note"
-                   : futureFile.startsWith("Rust-") ? "rest" : "accidental";
-    registerFutureSymbol("Melodie", futureFile, futureType);
+
+function loadSymbolImage ( file, name )				// Load a PNG; redraw when it arrives (once the app has started)
+{
+	var image = new Image();
+	image.addEventListener("load",  function() { if (settingsReady) drawBoard(); });
+	image.addEventListener("error", function() { console.warn("Symbool " + name + ": bestand " + file + " ontbreekt"); if (settingsReady) drawBoard(); });
+	image.src = file;
+	return image;
 }
+
+userSettings.selectedItems = { Ritme: defaultSelection("Ritme"), Melodie: defaultSelection("Melodie") };
+
 function selectedSymbolId(mode, position) {
     var id = userSettings.selectedItems[mode][position-1] || null;
-    return id && symbolCatalog[mode][id] && symbolCatalog[mode][id].ready !== false ? id : null;
+    return id && symbolCatalog[mode][id] && symbolCatalog[mode][id].ready ? id : null;
 }
-function symbolInfo(id) {
-    var symbol = symbolCatalog.Melodie[id];
-    return symbol && symbol.infoIndex != null ? itemInfo[symbol.infoIndex] : null;
+function symbolInfo(id) {							// Melodie properties (type, anchor, stem, line, scale, down) of a symbol
+    return id && symbolCatalog.Melodie[id] || null;
 }
 function imageForSymbol(mode, id) {
-    var symbol = symbolCatalog[mode][id];
-    return symbol ? document.getElementById(symbol.imageId) : null;
+    var symbol = id && symbolCatalog[mode][id];
+    return symbol ? symbol.image : null;
 }
+function imageLoaded(img) { return !!(img && img.complete && img.naturalWidth > 0); }
 function slotSymbolId(slot) {							// Symbol ID in an upper slot, or null when empty
     var value = boardSlot[slot];
     return typeof value === "string" ? value : null;
@@ -330,7 +344,6 @@ function syncSettingsFromRuntime() {
     userSettings.accidental = noteNameSet.accidental;
     userSettings.noteNamesExpanded = noteNameSet.expanded;
 }
-var settingsReady = false;
 function saveUserSettings() {
     if (!settingsReady) return;
     syncSettingsFromRuntime();
@@ -355,8 +368,9 @@ function loadUserSettings() {
         for (var mode of ["Ritme", "Melodie"]) {
             var items = saved.selectedItems && saved.selectedItems[mode];
             if (Array.isArray(items)) {
+                items = items.map(function(id) { return legacySymbolIds[id] || id; });		// Old ids -> library ids
                 var valid = items.filter(function(id, i) {
-                    return typeof id === "string" && !!symbolCatalog[mode][id] && symbolCatalog[mode][id].ready !== false && items.indexOf(id) === i;
+                    return typeof id === "string" && !!symbolCatalog[mode][id] && symbolCatalog[mode][id].ready && items.indexOf(id) === i;
                 }).slice(0, maxNrOfItems);
                 if (valid.length) userSettings.selectedItems[mode] = valid;
             }
@@ -371,11 +385,13 @@ function loadUserSettings() {
 var symbolSelect    = null;							// Open symbol picker (backdrop element), or null
 var itemPress       = null;							// Pending long-press on the lower item row
 var suppressItemClick = false;						// Ignore the click that may follow a long-press
-function readySymbolIds(mode) {
-    return Object.keys(symbolCatalog[mode]).filter(function(id) { return symbolCatalog[mode][id].ready !== false; }).sort();
+function readySymbolIds(mode) {						// Selectable symbols in library order
+    return Object.keys(symbolCatalog[mode]).filter(function(id) { return symbolCatalog[mode][id].ready; })
+                 .sort(function(a, b) { return symbolCatalog[mode][a].order - symbolCatalog[mode][b].order; });
 }
-function defaultSelection(mode) {
-    return readySymbolIds(mode).slice(0, maxNrOfItems);
+function defaultSelection(mode) {						// defaultSymbols that are selectable, else the first ready symbols
+    var ids = defaultSymbols[mode].filter(function(id) { return symbolCatalog[mode][id] && symbolCatalog[mode][id].ready; });
+    return (ids.length ? ids : readySymbolIds(mode)).slice(0, maxNrOfItems);
 }
 function selectedCount(mode) {
     return userSettings.selectedItems[mode].length;
@@ -474,10 +490,10 @@ function openSymbolSelect() {
             tile.title = symbolId;
             tile.setAttribute("role", "button");
             tile.setAttribute("aria-label", (i+1) + ": " + symbolId);
-            var source = imageForSymbol(mode, symbolId);
-            if (source && source.getAttribute("src")) {
+            var source = symbolCatalog[mode][symbolId];
+            if (source && source.file) {
                 var img = document.createElement("img");
-                img.src = source.getAttribute("src"); img.alt = symbolId; img.draggable = false;
+                img.src = source.file; img.alt = symbolId; img.draggable = false;
                 tile.appendChild(img);
             } else tile.textContent = symbolId;
             var badge = document.createElement("span");
@@ -494,10 +510,10 @@ function openSymbolSelect() {
             button.type = "button";
             button.className = "symbol";
             button.title = symbolId;
-            var source = imageForSymbol(mode, symbolId);
-            if (source && source.getAttribute("src")) {
+            var source = symbolCatalog[mode][symbolId];
+            if (source && source.file) {
                 var img = document.createElement("img");
-                img.src = source.getAttribute("src");
+                img.src = source.file;
                 img.alt = symbolId;
                 button.appendChild(img);
             } else {
@@ -551,7 +567,7 @@ function openSymbolSelect() {
             userSettings.selectedItems[mode] = working.slice();
             nrOfItems  = working.length;					// Show exactly the chosen symbols
             activeItem = 0;									// Positions changed: nothing selected
-            countStat("Symbolen", "Symbolen gekozen #" + working.length);
+            countStat("Symbolen-Gewijzigd");
         }
         closeSymbolSelect();
         helpVisible = false;
@@ -562,7 +578,7 @@ function openSymbolSelect() {
     document.body.appendChild(backdrop);
     refresh();
     done.focus({ preventScroll: true });
-    countStat("Symboolkeuze", "Symboolkeuze geopend");
+    countStat("Symbolen-Geopend");
 }
 // Long-press on the lower item row opens the symbol picker (works for mouse and touch).
 function itemPressDown(event) {
@@ -586,56 +602,12 @@ function cancelItemPress() {
     if (itemPress) { clearTimeout(itemPress.timer); itemPress = null; }
 }
 
-var pendingTextClick = null;
-var bypassTextClick = false;
+var pendingTextTap  = null;						// First tap on a note-name text box, waiting for a possible second tap (doubleClickTime)
 var textSelect      = null;
 
 
 var activeNotePointer = null;						// Active pointer while placing a melody note
 var suppressNoteClick = false;						// Prevent the following click from placing it again
-// Characteristics per Melodie image (index 0 = Melodie01). Adjust here when images are added or changed.
-//   type   : "note" | "rest" | "accidental"
-//   stem   : (note) true = stem up in the image; flipped vertically when the note is on/above the middle staff line
-//   line   : (rest) fixed position, in half staff-spaces relative to the middle line (0 = middle line, +2 = one line higher)
-//   scale  : drawing size on the staff relative to a note (accidental default 0.5)
-//   anchor : notehead (or centre) position as fraction of the PNG image; this point is placed on the staff position
-var itemInfo        = [
-						{ type: "note",       stem: false, anchor: { x: 0.45, y: 0.82 } },	// Melodie01
-						{ type: "note",       stem: true,  anchor: { x: 0.45, y: 0.81 } },	// Melodie02
-						{ type: "note",       stem: true,  anchor: { x: 0.45, y: 0.80 } },	// Melodie03
-						{ type: "note",       stem: true,  anchor: { x: 0.38, y: 0.80 } },	// Melodie04
-						{ type: "note",       stem: true,  anchor: { x: 0.38, y: 0.79 } },	// Melodie05
-						{ type: "rest",       line: 0,     anchor: { x: 0.50, y: 0.50 } },	// Melodie06
-						{ type: "rest",       line: 0,     anchor: { x: 0.50, y: 0.50 } },	// Melodie07
-						{ type: "rest",       line: 0,     anchor: { x: 0.50, y: 0.50 } },	// Melodie08
-						{ type: "accidental", scale: 0.5,  anchor: { x: 0.55, y: 0.50 } },	// Melodie09
-						{ type: "accidental", scale: 0.5,  anchor: { x: 0.50, y: 0.70 } }	// Melodie10
-					  ];
-
-// Optional dedicated downward-stem artwork. Empty means use legacy vertical flip.
-// Configure only the notes for which the flag needs a different PNG.
-var downNoteImages = {
-		Melodie02: { src: "Melodie02b.png", anchor: { x: 0.45, y: 0.19 } },
-		Melodie03: { src: "Melodie03b.png", anchor: { x: 0.45, y: 0.20 } },
-		Melodie04: { src: "Melodie04b.png", anchor: { x: 0.38, y: 0.20 } },
-		Melodie05: { src: "Melodie05b.png", anchor: { x: 0.38, y: 0.21 } }
-};
-var downNoteCache = {};
-function getDownNoteImage(item) {
-    var id = item;
-    var config = downNoteImages[id];
-    if (!config || !config.src) return null;
-    if (!downNoteCache[id]) {
-        var image = new Image();
-        downNoteCache[id] = { image: image, config: config };
-        image.addEventListener("load", drawBoard);
-        image.addEventListener("error", drawBoard);
-        image.src = config.src;
-    }
-    var entry = downNoteCache[id];
-    return entry.image.complete && entry.image.naturalWidth > 0 ? entry : null;
-}
-
 var staffLineSpace  = 50;							// Distance in pixels between adjacent staff lines
 var noteSettings    = { referenceStaffSpace: staffLineSpace, scaleFactor: 1.0, maxSlotOverflow: 1.8 }; // Placed notes scale with staff spacing
 
@@ -652,19 +624,60 @@ var pointerSettings = { dragThreshold: 6, anchorProximity: 20, longPress: 600 };
 var activeClefPointer = null;						// Clef drag while pointer is held
 
 syncSettingsFromRuntime();
-// Usage statistics (GoatCounter, no cookies): every event is counted each time it happens
-// (enable the two commented lines in countStat() to count each event only once per visit). Local files/localhost are ignored by GoatCounter.
+// *** USAGE STATISTICS (GoatCounter, no cookies) ******
+// GoatCounter counts per name ("path"): everything that must be counted separately is part of the name, "Group-Detail".
+// Every event is counted each time it happens. Besides these events, GoatCounter counts one page view per start (visitors, browser, country).
+// Statistics are off: local file / localhost, url param ?nostat, or statsEnabled = false.
+
+var statsEnabled    = true;											// false = never count (hardcoded "nostat")
 var statsUrl        = "https://ritmemaker.goatcounter.com/count";	// Your own GoatCounter address
-var statsSent       = {};											// Events already counted during this visit (only used when once-per-visit counting is enabled)
+var statsSeenKey    = "RitmeMaker.Seen";							// localStorage: app started before on this device (new/returning user)
 var statsPending    = [];											// Events waiting until the GoatCounter script has loaded
 var statsRetry      = null;											// Pending retry timer (script may still be loading)
 var statsTries      = 0;											// Stop retrying after ~30 seconds (e.g. blocked by an ad blocker)
 
-function countStat ( name, title )
+var statEvents      = {												// Single list of all counted events: name -> readable title. "*" = detail filled in by the caller
+	"Gebruiker-Nieuw"    : "Eerste start op dit apparaat",
+	"Gebruiker-Terug"    : "Terugkerende start op dit apparaat",
+	"Versie-*"           : "Versie gestart",
+	"Scherm-*"           : "Schermmaat (screen)",
+	"Venster-*"          : "Venstermaat (browser)",
+	"Modus-Ritme"        : "Ritme Maker gebruikt",
+	"Modus-Melodie"      : "Melodie Maker gebruikt",
+	"Help-Geopend"       : "Help geopend",
+	"Volledig-Aan"       : "Volledig scherm aangezet",
+	"Volledig-Uit"       : "Volledig scherm uitgezet",
+	"Symbolen-Geopend"   : "Symbolenkiezer geopend",
+	"Symbolen-Gewijzigd" : "Symboolkeuze gewijzigd",
+	"Notennaam-Geopend"  : "Notennaam-menu geopend",
+	"Notennaam-Gekozen"  : "Notennaam gekozen of gewist",
+	"Sleutel-Gewisseld"  : "Andere sleutel gekozen",
+	"Sleutel-Versleept"  : "Sleutel versleept",
+	"Bord-Gewist"        : "Bord gewist",
+	"Slots-Gewijzigd"    : "Aantal slots gewijzigd",
+	"Items-Gewijzigd"    : "Aantal items gewijzigd",
+	"Lijnen-Gewijzigd"   : "Aantal notenbalklijnen gewijzigd",
+	"Debug-Klikgebieden" : "Klikgebieden getoond",
+	"Symbool-*"          : "Symbool geplaatst"
+};
+
+function statsAllowed ()											// Reason why statistics are off, or "" when they are on
 {
-//	if (statsSent[name]) return;									// Only once per visit
-//	statsSent[name] = true;
-	statsPending.push({ path: name, title: title, event: true });
+	if (!statsEnabled)                                        return "statsEnabled = false";
+	if (new URLSearchParams(window.location.search).has("nostat")) return "?nostat";
+	if (window.location.protocol == "file:")                  return "lokaal bestand";
+	if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)) return "localhost";
+	return "";
+}
+
+function countStat ( name, detail )									// countStat("Help-Geopend") or countStat("Symbool", "Melodie01")
+{
+	var path  = detail !== undefined ? name + "-" + detail : name;
+	var title = detail !== undefined ? statEvents[name + "-*"] : statEvents[name];
+	if (title === undefined) { dbg(1, "countStat: onbekende naam", path); return; }	// Add new events to statEvents first
+	dbg(3, "countStat", path, statsAllowed() ? "(niet verstuurd: " + statsAllowed() + ")" : "");
+	if (statsAllowed()) return;
+	statsPending.push({ path: path, title: title + (detail !== undefined ? ": " + detail : ""), event: true });
 	flushStats();
 }
 
@@ -678,8 +691,20 @@ function flushStats ()
 	while (statsPending.length > 0) { window.goatcounter.count(statsPending.shift()); }
 }
 
+function countStart ()												// Counted once per start: user, version, screen, mode
+{
+	var seen = null;
+	try { seen = localStorage.getItem(statsSeenKey); if (!statsAllowed()) localStorage.setItem(statsSeenKey, "1"); } catch (e) { /* storage blocked */ }
+	countStat(seen ? "Gebruiker-Terug" : "Gebruiker-Nieuw");
+	countStat("Versie",  appVersion.match(/v\w+/)[0]);
+	countStat("Scherm",  screen.width + "x" + screen.height);
+	countStat("Venster", window.innerWidth + "x" + window.innerHeight);
+	countStat("Modus-" + makerMode);
+}
+
 function loadStats ()												// Load GoatCounter only after the app has started, so it never delays startup
 {
+	if (statsAllowed()) { dbg(1, "Statistieken uit:", statsAllowed()); return; }
 	var script = document.createElement("script");
 	script.async = true;
 	script.src   = "https://gc.zgo.at/count.js";
@@ -691,7 +716,7 @@ function loadStats ()												// Load GoatCounter only after the app has star
 function countItemPlaced ()							// Called when an item (rhythm/note) is placed in a slot
 {
 	var id = selectedSymbolId(makerMode, activeItem);
-    if (id) countStat(id, id + " geplaatst");
+    if (id) countStat("Symbool", id);
 }
 
 
@@ -714,18 +739,8 @@ window.onload = function()
 	debugPanel = urlParam.has("panel");
 
 
-	countStat("Versie", "Versie " + appVersion.match(/v\w+/)[0]);	// Which version is used
-	countStat("Modus", makerMode + " Maker gebruikt");				// Start mode (also via ?mode=)
+	countStart();														// User, version, screen and start mode (also via ?mode=)
 
-	for (var i = 1; i <= maxNrOfItems; i++)
-	{
-		var number = (i < 10 ? "0" : "") + i;
-		for (var mode of ["Ritme", "Melodie"])
-		{
-			document.getElementById(mode + "Image" + number).addEventListener("load", drawBoard);	// Redraw when an image arrives
-		}
-	}
-	
 	for (var clef of clefs)
 	{
 		document.getElementById(clef.id).addEventListener("load", drawBoard);
@@ -805,7 +820,7 @@ function selectMakerMode ( mode )
 {
 	makerMode = mode;
 	if (activeItem > visibleItemCount()) activeItem = 0;
-	countStat("Modus", makerMode + " Maker gebruikt");
+	countStat("Modus-" + makerMode);
 	updateMakerLabel();
 	drawBoard();
 }
@@ -1004,16 +1019,15 @@ function drawNote ( ctx, item, centerX, noteY, w, h, tone )	// Draw a melody ite
     var img    = imageForSymbol("Melodie", item);
     var info   = symbolInfo(item);
     var anchor = info && info.anchor;
-    if (img && img.complete && img.naturalWidth > 0 && anchor)
+    if (imageLoaded(img) && anchor)
     {
         var scale = info.scale || ((info.type == "accidental") ? 0.5 : 1);
         var flip  = info.type == "note" && info.stem && tone != null && stemDown(tone);
         // A dedicated down image is already oriented correctly and must not be mirrored.
-        var alternate = flip ? getDownNoteImage(item) : null;
-        if (alternate) {
-            img = alternate.image;
-            anchor = alternate.config.anchor || anchor;
-            flip = false;
+        if (flip && info.down && imageLoaded(info.downImage)) {
+            img    = info.downImage;
+            anchor = info.down.anchor || anchor;
+            flip   = false;
         }
         var fit   = scale * Math.min(w/img.naturalWidth, h/img.naturalHeight);
         var imageWidth = img.naturalWidth*fit, imageHeight = img.naturalHeight*fit;
@@ -1058,10 +1072,8 @@ function drawSlots ( ctx, layout, itemW, itemH )
 		yOffset = layout.slot.y;
 
 		// Draw the slot: a closed rectangle in Ritme mode, an open-top "U" shape in Melodie mode
-		var sx = xxOffset + i * width + clearEdge/2;	// left
-		var sy = yyOffset + yOffset;					// top
-		var sw = width - clearEdge;						// width
-		var sh = 2*clearEdge;						// height of the text box
+		var box = slotTextBox(layout, i);
+		var sx = box.x, sy = box.y, sw = box.width, sh = box.height;	// left, top, width, height of the text box
 		if (makerMode == "Melodie")
 		{
 			ctx.beginPath();
@@ -1085,17 +1097,14 @@ function drawSlots ( ctx, layout, itemW, itemH )
 	}
 }
 
-function textBoxAt(x, y)
-{
-    if (makerMode != "Melodie") return -1;
-    var g = computeLayout();
-    for (var i = 0; i < nrOfSlots; i++) {
-        var left = g.slot.offset + i*g.slot.width + g.edge/2;
-        var top = g.slot.extraY + g.slot.y;
-        if (x >= left && x <= left+g.slot.width-g.edge && y >= top && y <= top+2*g.edge) return i;
-    }
-    return -1;
+function slotTextBox ( layout, i )		// Shared geometry of the text box under slot i (Melodie note name; Ritme: top of the slot box)
+{															// Used for drawing, hit areas and positioning the note-name picker
+	var x = layout.slot.offset + i*layout.slot.width + layout.edge/2;
+	var y = layout.slot.extraY + layout.slot.y;
+	return { x: x, y: y, width: layout.slot.width - layout.edge, height: 2*layout.edge,
+	         centerX: layout.slot.offset + (i+0.5)*layout.slot.width, centerY: layout.slot.extraY + layout.slot.y + layout.edge };
 }
+
 function drawSlotTxt(ctx, g)
 {
     if (makerMode != "Melodie") return;
@@ -1106,7 +1115,10 @@ function drawSlotTxt(ctx, g)
 	for (var i = 0; i < nrOfSlots; i++)
 	{
 		if (boardText[i])
-			ctx.fillText(boardText[i], g.slot.offset+(i+0.5)*g.slot.width, g.slot.extraY+g.slot.y+g.edge, Math.max(1,g.slot.width-g.edge-4));
+		{
+			var box = slotTextBox(g, i);
+			ctx.fillText(boardText[i], box.centerX, box.centerY, Math.max(1, box.width-4));
+		}
     }
     ctx.restore();
 }
@@ -1125,12 +1137,12 @@ var notePickerLayout = [								// role per button, in DOM order
     "clear", "natural", "natural", "natural", "natural", "natural", "natural", "natural", "more"
 ];
 function chromaticNames(settings) {
-    return settings.useSolfege	? (settings.accidental == "sharp" ? settings.sharpSolfege : settings.flatSolfege)
-								: (settings.accidental == "sharp" ? settings.sharpLetters : settings.flatLetters);
+    return settings.useSolfege	? (settings.accidental == "sharp" ? settings.solfegeSharp : settings.solfegeFlat)
+								: (settings.accidental == "sharp" ? settings.lettersSharp : settings.lettersFlat);
 }
 function isChromaticName(label) {
     var s = noteNameSet;
-    return !!label && [].concat(s.sharpSolfege, s.flatSolfege, s.sharpLetters, s.flatLetters).includes(label);
+    return !!label && [].concat(s.solfegeSharp, s.solfegeFlat, s.lettersSharp, s.lettersFlat).includes(label);
 }
 function updateNotePicker(picker, slot)
 {
@@ -1169,6 +1181,7 @@ function updateNotePicker(picker, slot)
 function openTextSelect(slot)
 {
     closeTextSelect();
+    countStat("Notennaam-Geopend");
     // A chromatic name in this slot opens the upper row, so the current name is visible and marked
     if (isChromaticName(boardText[slot])) noteNameSet.expanded = true;
     var g = computeLayout(), rect = myCanvas.getBoundingClientRect();
@@ -1205,6 +1218,7 @@ function openTextSelect(slot)
             }
             else {
                 boardText[slot] = button.dataset.value;		// Note name, or "" for clear
+                countStat("Notennaam-Gekozen");
                 closeTextSelect(); drawBoard(); myCanvas.focus();
                 return;
             }
@@ -1216,9 +1230,10 @@ function openTextSelect(slot)
     backdrop.appendChild(picker);
     document.body.appendChild(backdrop);
     updateNotePicker(picker, slot);
-    var slotX = rect.left + (g.slot.offset + (slot+0.5)*g.slot.width) * rect.width / boardWidth;
-    var slotTop = rect.top + (g.slot.extraY + g.slot.y) * rect.height / boardHeight;
-    var slotBot = rect.top + (g.slot.extraY + g.slot.y + 2*g.edge) * rect.height / boardHeight;
+    var box = slotTextBox(g, slot);								// Same geometry as drawn and as its hit area
+    var slotX   = rect.left +  box.centerX            * rect.width  / boardWidth;
+    var slotTop = rect.top  +  box.y                  * rect.height / boardHeight;
+    var slotBot = rect.top  + (box.y + box.height)    * rect.height / boardHeight;
     var pw = picker.offsetWidth, ph = picker.offsetHeight;
     var left = Math.min(Math.max(margin, slotX-pw/2), Math.max(margin, window.innerWidth-pw-margin));
     var top = slotTop-ph-margin;
@@ -1327,7 +1342,7 @@ function drawMakerImage ( ctx, item, x, y, w, h )
 {
 	var img = imageForSymbol(makerMode, item);
 
-	if ( img && img.complete && img.naturalWidth > 0 )
+	if ( imageLoaded(img) )
 	{
 		var fit = Math.min(w / img.naturalWidth, h / img.naturalHeight);
 		var imageWidth = img.naturalWidth * fit;
@@ -1370,7 +1385,7 @@ function showHelp ()
 	document.getElementById("helpPopup").classList.add("visible");
 	var current = document.getElementById(makerMode == "Ritme" ? "helpRitme" : "helpMelodie");
 	if (current.focus) current.focus({ preventScroll: true });
-	countStat("Help", "Help geopend");
+	countStat("Help-Geopend");
 }
 function hideHelp ()
 {
@@ -1392,17 +1407,25 @@ function fullscreenActive ()    { return !!(document.fullscreenElement || docume
 function toggleFullscreen ()
 {
 	try {
-		var result;
-		if (fullscreenActive()) result = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+		var result, wasActive = fullscreenActive();
+		if (wasActive) result = (document.exitFullscreen || document.webkitExitFullscreen).call(document);
 		else if (fullscreenSupported()) {
 			var el = document.documentElement;
 			result = (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
 		}
 		else return;
 		if (result && result.catch) result.catch(function() {});	// Refused by the browser: nothing happens
-		countStat("Volledig", "Volledig scherm gewisseld");
+		countStat(wasActive ? "Volledig-Uit" : "Volledig-Aan");
 	} catch (e) { /* Not allowed here */ }
 }
+
+// *** HIT AREAS *****************************************
+// getHitAreas() is the single source for everything that can be tapped on the canvas:
+// tap dispatch (userInput), pointer gestures (notes, clef, long-press), and the '/' debug overlay.
+//   Order = priority: the first area that contains a point wins; the overlay draws them in reverse, so higher priority ends on top.
+//   edges : per side whether the boundary belongs to the area: "L|l" left, "R|r" right, "T|t" top, "B|b" bottom (capital = inclusive)
+//   key   : tapping the area acts as this key (userKey), otherwise tapActions[id] handles it
+//   index : 1-based slot / item number
 
 function getHitAreas ()
 {
@@ -1412,66 +1435,69 @@ function getHitAreas ()
 	var d    = g.divider;
     var edge = g.clickSize, hits = [];
 
-    function add(id, x, y, width, height, color, label, key, index)
+    function add(id, x, y, width, height, edges, color, label, key, index)
     {
-        hits.push( { id:id, x:x, y:y, width:width, height:height, color:color, label:label, key:key, index:index } );
+        hits.push( { id:id, x:x, y:y, width:width, height:height, edges:edges, color:color, label:label, key:key, index:index } );
     }
+	function fromLeft(x) { return (x == 0) ? "L" : "l"; }		// An area on the left border also catches x == 0
 
 	var colorYellow = "rgba(245,215, 40,0.15)";		// Yellow - Title, Clef/Staff Icons
     var colorOrange = "rgba(245,165, 30,0.15)";		// Orange - More/Less
 	var colorRed    = "rgba(220, 65, 65,0.15)";		// Red    - Erase
     var colorPurple = "rgba(235, 70,190,0.15)";		// Purple - Clef
+    var colorCyan   = "rgba( 20,180,200,0.15)";		// Cyan   - Note-name text boxes
     var colorBlue   = "rgba( 50,130,245,0.15)";		// Blue   - Slots
 	var colorGreen  = "rgba( 50,190, 90,0.15)";		// Green  - Active items
 	var colorGrey   = "rgba(140,140,140,0.15)";		// Grey   - Inactive items
 
     if (makerMode == "Melodie")
     {
-        add( "staffIcon",    w-g.clickSize, g.staff.iconY-(g.clickSize-g.iconSize)/2,  g.clickSize,       g.clickSize,        colorYellow, "LIJNEN",        48 );	// 48 = '0'
-        add( "cleffIcon",                0, g.staff.iconY-(g.clickSize-g.iconSize)/2,  g.clickSize,       g.clickSize,        colorYellow, "SLEUTEL",       32 );	// 32 = <SPACE>
-        add( "clef",         g.clef.clickX, g.clef.clickY,                             g.clef.clickWidth, g.clef.clickHeight, colorPurple, "SLEUTEL SLEPEN"    );	// 32 = <SPACE> removed
+		for (var t = 0; t < nrOfSlots; t++)				// Text boxes first: they lie inside the slot areas
+		{
+			var box = slotTextBox(g, t);
+			add( "text", box.x, box.y, box.width, box.height, "LRTB", colorCyan, "TEKST " + (t+1), null, t+1 );
+		}
+        add( "staffIcon",    w-g.clickSize, g.staff.iconY-(g.clickSize-g.iconSize)/2,  g.clickSize,       g.clickSize,        "LRTB", colorYellow, "LIJNEN",        48 );	// 48 = '0'
+        add( "cleffIcon",                0, g.staff.iconY-(g.clickSize-g.iconSize)/2,  g.clickSize,       g.clickSize,        "LRTB", colorYellow, "SLEUTEL",       32 );	// 32 = <SPACE>
+        add( "clef",         g.clef.clickX, g.clef.clickY,                             g.clef.clickWidth, g.clef.clickHeight, "LRTB", colorPurple, "SLEUTEL SLEPEN"    );
     }
 
-    add( "title",    w/2-6*g.edge,             0, 12*g.edge,   edge, colorYellow, "TITEL / HELP", 63 );		// 63 = '?'
-    add( "minus",               0,    g.top-edge,      edge, 2*edge, colorOrange, "-",            45 );		// 45 = '-'
-    add( "plus",           w-edge,    g.top-edge,      edge, 2*edge, colorOrange, "+",            43 );		// 43 = '+'
-    add( "previous",            0, g.bottom-edge,      edge, 2*edge, colorOrange, "<",            60 );		// 60 = '<'
-    add( "next",           w-edge, g.bottom-edge,      edge, 2*edge, colorOrange, ">",            62 );		// 62 = '>'
-    add( "clear",               0,             0,      edge,   edge, colorRed,    "WIS",          88 );		// 88 = 'x'
-    add( "clear",          w-edge,             0,      edge,   edge, colorRed,    "WIS",          88 );		// 88 = 'x'
+    add( "title",    w/2-6*g.edge,             0, 12*g.edge,   edge, "lrTb",                colorYellow, "TITEL / HELP", 63 );		// 63 = '?'
+    add( "minus",               0,    g.top-edge,      edge, 2*edge, fromLeft(0)     +"rtb", colorOrange, "-",            45 );		// 45 = '-'
+    add( "plus",           w-edge,    g.top-edge,      edge, 2*edge, fromLeft(w-edge)+"rtb", colorOrange, "+",            43 );		// 43 = '+'
+    add( "previous",            0, g.bottom-edge,      edge, 2*edge, fromLeft(0)     +"rtb", colorOrange, "<",            60 );		// 60 = '<'
+    add( "next",           w-edge, g.bottom-edge,      edge, 2*edge, fromLeft(w-edge)+"rtb", colorOrange, ">",            62 );		// 62 = '>'
+    add( "clear",               0,             0,      edge,   edge, fromLeft(0)     +"rTb", colorRed,    "WIS",          88 );		// 88 = 'x'
+    add( "clear",          w-edge,             0,      edge,   edge, fromLeft(w-edge)+"rTb", colorRed,    "WIS",          88 );		// 88 = 'x'
 
     for (var i = 0; i < nrOfSlots; i++)
     {
         var left  = (i === 0)           ? 0 : g.slot.offset +  i   *g.slot.width;
         var right = (i === nrOfSlots-1) ? w : g.slot.offset + (i+1)*g.slot.width;
- 
-		add( "slot", left, 0, right-left, d, colorBlue, "SLOT " + (i+1), null, i+1 );
+		add( "slot", left, 0, right-left, d, "LrTb", colorBlue, "SLOT " + (i+1), null, i+1 );
     }
-	
+
+    var visible = visibleItemCount();
     for (var j = 0; j < maxNrOfItems; j++)
 	{
-        var visible = visibleItemCount();
-        add( "item", j*g.item.hitWidth, d, g.item.hitWidth, h-d, (j < visible ? colorGreen : colorGrey), (j < visible ? "ITEM " + (j+1) : "INACTIEF"), null, j+1 );
+        add( "item", j*g.item.hitWidth, d, g.item.hitWidth, h-d, fromLeft(j*g.item.hitWidth)+"RTb",
+             (j < visible ? colorGreen : colorGrey), (j < visible ? "ITEM " + (j+1) : "INACTIEF"), null, j+1 );
     }
-	
+
 	return hits;
 }
 
-function hitAreaAt (x, y)
+function hitContains (hit, x, y)		// Point inside the area, honouring its edge rules
+{
+	var e = hit.edges, right = hit.x+hit.width, bottom = hit.y+hit.height;
+	return (e[0] == "L" ? x >= hit.x  : x > hit.x ) && (e[1] == "R" ? x <= right  : x < right ) &&
+	       (e[2] == "T" ? y >= hit.y  : y > hit.y ) && (e[3] == "B" ? y <= bottom : y < bottom);
+}
+
+function hitAreaAt (x, y)				// Highest-priority area at this board position, or null
 {
     for (var hit of getHitAreas())
-        if ((hit.id == "staffIcon" || hit.id == "cleffIcon" || hit.id == "clef")
-            ? (x >= hit.x && x <= hit.x+hit.width && y >= hit.y && y <= hit.y+hit.height)
-            : (hit.id == "title")
-            ? (x > hit.x && x < hit.x+hit.width && y >= hit.y && y < hit.y+hit.height)
-            : (hit.id == "clear")
-            ? ((hit.x == 0 ? x >= hit.x : x > hit.x) && x < hit.x+hit.width && y >= hit.y && y < hit.y+hit.height)
-            : (hit.id == "minus" || hit.id == "plus" || hit.id == "previous" || hit.id == "next")
-            ? ((hit.x == 0 ? x >= hit.x : x > hit.x) && x < hit.x+hit.width && y > hit.y && y < hit.y+hit.height)
-            : (hit.id == "item")
-            ? ((hit.index == 1 ? x >= hit.x : x > hit.x) && x <= hit.x+hit.width && y >= hit.y && y < hit.y+hit.height)
-            : (x >= hit.x && x < hit.x+hit.width && y >= hit.y && y < hit.y+hit.height))
-            return hit;
+        if (hitContains(hit, x, y)) return hit;
     return null;
 }
 
@@ -1525,7 +1551,7 @@ function drawNoteAnchors ()
         var img = imageForSymbol("Melodie", id);
         var info = symbolInfo(id);
         var anchor = info && info.anchor;
-        if (!img || !img.complete || img.naturalWidth <= 0 || img.naturalHeight <= 0 || !anchor) continue;
+        if (!imageLoaded(img) || !anchor) continue;
 
         // Use exactly the same aspect-ratio fit and centering as drawMakerImage().
         var fit = Math.min(itemW/img.naturalWidth, itemH/img.naturalHeight);
@@ -1549,7 +1575,7 @@ function drawNoteAnchors ()
 function userKey( key )
 {
 	// <Enter>, 'X' (or 'x') to reset the board and clear the screen
-	if (key == 13 || key == 88 || key == 120) { initBoard(); activeItem = 0; countStat("Wissen", "Bord gewist"); }
+	if (key == 13 || key == 88 || key == 120) { initBoard(); activeItem = 0; countStat("Bord-Gewist"); }
 
 	// 'R' (or 'r') activates Ritme Maker
 	if (key == 82 || key == 114) { selectMakerMode("Ritme");   return; }
@@ -1557,26 +1583,26 @@ function userKey( key )
 	if (key == 77 || key == 109) { selectMakerMode("Melodie"); return; }
 
 	// <Space> to toggle between 3 and 4 slots (in Ritme mode), or select the next clef (in Melodie mode)
-	if (key == 32) { if (makerMode == "Ritme") { nrOfSlots = (nrOfSlots == 4) ? 3 : 4 } else { clefIndex = (clefIndex + 1) % (clefs.length + 1) }; countStat("Sleutel", "Sleutel " + clefIndex + " gekozen") }
+	if (key == 32) { if (makerMode == "Ritme") { nrOfSlots = (nrOfSlots == 4) ? 3 : 4; countStat("Slots-Gewijzigd") } else { clefIndex = (clefIndex + 1) % (clefs.length + 1); countStat("Sleutel-Gewisseld") } }
 
 	// '0' cycles through staff lines or slots
-	if (key == 48 && makerMode == "Ritme")   { nrOfSlots      = (nrOfSlots      >= maxNrOfSlots) ? 2 : nrOfSlots      + 1; countStat("Slots",  "Slots gewijzigd #"  + nrOfSlots)      }
-	if (key == 48 && makerMode == "Melodie") { nrOfStaffLines = (nrOfStaffLines >= 5           ) ? 1 : nrOfStaffLines + 1; countStat("Lijnen", "Lijnen gewijzigd #" + nrOfStaffLines) }
+	if (key == 48 && makerMode == "Ritme")   { nrOfSlots      = (nrOfSlots      >= maxNrOfSlots) ? 2 : nrOfSlots      + 1; countStat("Slots-Gewijzigd")      }
+	if (key == 48 && makerMode == "Melodie") { nrOfStaffLines = (nrOfStaffLines >= 5           ) ? 1 : nrOfStaffLines + 1; countStat("Lijnen-Gewijzigd") }
 
 	// '-' (or '_') to decrease the number of slots, with hard minimum stop at 2 (at least two slots must be visible)
-	if (key == 45 || key == 95) { nrOfSlots = Math.max(2, nrOfSlots-1); countStat("Slots", "Slots verlaagd #" + nrOfSlots) }
+	if (key == 45 || key == 95) { nrOfSlots = Math.max(2, nrOfSlots-1); countStat("Slots-Gewijzigd") }
 
 	// '+' (or '=') to increase the number of slots, with hard maximum stop at <maxNrOfSlots> (=8?)
-	if (key == 43 || key == 61) { nrOfSlots = Math.min(maxNrOfSlots, nrOfSlots+1); countStat("Slots", "Slots verhoogd #" + nrOfSlots) }
+	if (key == 43 || key == 61) { nrOfSlots = Math.min(maxNrOfSlots, nrOfSlots+1); countStat("Slots-Gewijzigd") }
 
 	// '1', '2', '3' ... '9' to select the nr of available Items (Rhythm/Note)
-	if (key >= 49 && key <= 57) { nrOfItems = Math.min(key-48, selectedCount(makerMode)); countStat("Items", "Items gewijzigd #" + nrOfItems) }
+	if (key >= 49 && key <= 57) { nrOfItems = Math.min(key-48, selectedCount(makerMode)); countStat("Items-Gewijzigd") }
 
 	// '<' (or ',') to decrease the nr of Items, with hard stop at min
-	if (key == 60 || key == 44) { nrOfItems = Math.max(minNrOfItems, Math.min(nrOfItems, selectedCount(makerMode)) - 1); countStat("Items", "Items verlaagd #" + nrOfItems) }
+	if (key == 60 || key == 44) { nrOfItems = Math.max(minNrOfItems, Math.min(nrOfItems, selectedCount(makerMode)) - 1); countStat("Items-Gewijzigd") }
 
 	// '>' or '.' to increase the nr of Items, with hard stop at max
-	if (key == 62 || key == 46) { nrOfItems = Math.min(nrOfItems+1, maxNrOfItems, selectedCount(makerMode)); countStat("Items", "Items verhoogd #" + nrOfItems) }
+	if (key == 62 || key == 46) { nrOfItems = Math.min(nrOfItems+1, maxNrOfItems, selectedCount(makerMode)); countStat("Items-Gewijzigd") }
 
 	// Keep the selected item valid when the visible row becomes shorter
 	if (activeItem > visibleItemCount()) activeItem = 0;
@@ -1596,7 +1622,7 @@ function userKey( key )
 	if (key == 70 || key == 102) { toggleFullscreen(); return; }
 
 	// '/' or '\' to show the clickable areas
-	if (key == 47 || key == 92) { drawClickableAreas(); countStat("Debug", "Klik gebieden getoond") }	// Temporary debug overlay of clickable areas
+	if (key == 47 || key == 92) { drawClickableAreas(); countStat("Debug-Klikgebieden") }	// Temporary debug overlay of clickable areas
 }
 
 function userKeyInput( event )
@@ -1631,8 +1657,7 @@ function notePointerDown (event)
 {
     if (makerMode != "Melodie" || activeNotePointer || activeClefPointer) return;
     var pos = pointerPosition(event);
-    if (textBoxAt(pos.x, pos.y) >= 0) return;
-    var hit = hitAreaAt(pos.x, pos.y);
+    var hit = hitAreaAt(pos.x, pos.y);					// A text box (or anything else) is not a note/clef gesture: handled by the tap
     if (!hit) return;
     if (hit.id == "clef")
     {
@@ -1697,6 +1722,7 @@ function notePointerEnd (event)
     if (event.type != "pointercancel") notePointerMove(event);
     if (clef)
     {
+        if (state.dragging) countStat("Sleutel-Versleept");
         activeClefPointer = null;
         drawBoard();
     }
@@ -1714,71 +1740,68 @@ function notePointerEnd (event)
     if (myCanvas.hasPointerCapture(event.pointerId)) myCanvas.releasePointerCapture(event.pointerId);
     setTimeout(function() { suppressNoteClick = false; }, 500);
 }
-function userInput( event )
+// *** TAP HANDLING ****************************************
+// userInput() finds the hit area and dispatches: area.key -> userKey(), otherwise tapActions[area.id].
+// An action returns false when it handles the redraw itself (e.g. a deferred single tap).
+
+var tapActions =
 {
-    if (!bypassTextClick && makerMode == "Melodie") {
-        var p = pointerPosition(event), slot = textBoxAt(p.x, p.y);
-        if (slot >= 0) {
-            if (pendingTextClick && pendingTextClick.slot === slot) {
-                clearTimeout(pendingTextClick.timer);
-                pendingTextClick = null;
-                openTextSelect(slot);
-            } else {
-                if (pendingTextClick) { clearTimeout(pendingTextClick.timer); pendingTextClick.fire(); }
-                var saved = { slot:slot, fire:function() { bypassTextClick = true; userInput(event); bypassTextClick = false; } };
-                saved.timer = setTimeout(function() { if (pendingTextClick === saved) pendingTextClick = null; saved.fire(); }, doubleClickTime);
-                pendingTextClick = saved;
-            }
-            return;
-        }
-    }
+	clear : function()         { activeItem = 0; initBoard(); countStat("Bord-Gewist"); },
+	slot  : function(hit, pos) { tapSlot(hit.index-1, pos.y); },
+	item  : function(hit)      { activeItem = (hit.index <= visibleItemCount()) ? hit.index : 0; },
+	text  : function(hit, pos) { tapText(hit.index-1, pos.y); return false; }
+};
 
-    if (suppressNoteClick) { suppressNoteClick = false; return; }
-    if (suppressItemClick) { suppressItemClick = false; return; }
+function tapSlot ( slot, y )			// Tap on a slot: remove its symbol, or place the active item (Melodie: at the nearest staff position)
+{
+	if (slotSymbolId(slot)) { boardSlot[slot] = 0; boardTone[slot] = 0; return; }
+	if (activeItem <= 0) return;
+	boardSlot[slot] = selectedSymbolId(makerMode, activeItem);
+	countItemPlaced();
+	if (makerMode == "Melodie") boardTone[slot] = getNearestLinePos(y, computeLayout());
+}
 
-    var pos = pointerPosition(event), x = pos.x, y = pos.y;	// Location on the board (same calculation as pointer events)
-    var hit = hitAreaAt(x, y);
-    var group = 0, index = 0, key = 0xFF;
- 
+function tapText ( slot, y )			// Text box: double tap opens the note-name picker; a single tap (after doubleClickTime) acts as a tap on its slot
+{
+	var pending = pendingTextTap;
+	if (pending && pending.slot === slot)
+	{
+		clearTimeout(pending.timer);
+		pendingTextTap = null;
+		openTextSelect(slot);
+		return;
+	}
+	if (pending) { clearTimeout(pending.timer); pending.fire(); }		// Tap on another text box: finish the previous one first
 
-    if (hit)
-    {
-        if (hit.key != null)
-        {
-            userKey(hit.key);
-            return;
-        }
+	var tap = { slot: slot,
+	            fire: function() { if (pendingTextTap === tap) pendingTextTap = null; tapSlot(slot, y); finishTap(); } };
+	tap.timer = setTimeout(tap.fire, doubleClickTime);
+	pendingTextTap = tap;
+}
 
-        if (hit.id == "clear")
-        {
-            activeItem = 0;
-            initBoard();
-            countStat("Wissen", "Bord gewist");
-        }
-        else if (hit.id == "slot")
-        {
-            group = 1;
-            index = hit.index;
-            if (slotSymbolId(index-1)) { boardSlot[index-1] = 0; boardTone[index-1] = 0; }
-            else if (activeItem > 0)
-            {
-				boardSlot[index-1] = selectedSymbolId(makerMode, activeItem);
-				countItemPlaced();
-				if (makerMode == "Melodie") { boardTone[index-1] = getNearestLinePos(y, computeLayout()); }
-			}
-        }
-        else if (hit.id == "item")
-        {
-            group = 2;
-            index = hit.index;
-            activeItem = (index <= visibleItemCount()) ? index : 0;
-        }
-    }
-	
-    dbg(1, "userInput()", { x: Math.round(x), y: Math.round(y), hit: hit ? hit.id : "-", group: group, index: index, activeItem: activeItem, boardSlot: boardSlot.join(",") });
-
+function finishTap ()					// Common end of every handled tap
+{
     helpVisible = false;
     drawBoard();
+}
+
+function userInput( event )
+{
+    if (suppressNoteClick) { suppressNoteClick = false; return; }		// Click that follows a note/clef gesture
+    if (suppressItemClick) { suppressItemClick = false; return; }		// Click that follows a long-press
+
+    var pos = pointerPosition(event);										// Location on the board (same calculation as pointer events)
+    var hit = hitAreaAt(pos.x, pos.y);
+
+    if (hit && hit.key != null) { userKey(hit.key); return; }
+
+    var action = hit && tapActions[hit.id];
+    var redraw = action ? action(hit, pos) : undefined;
+
+    dbg(1, "userInput()", { x: Math.round(pos.x), y: Math.round(pos.y), hit: hit ? hit.id + (hit.index ? " " + hit.index : "") : "-",
+                            activeItem: activeItem, boardSlot: boardSlot.join(",") });
+
+    if (redraw !== false) finishTap();
 }
 
 </script>
