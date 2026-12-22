@@ -202,11 +202,12 @@ var noteNameSet     = {
 						useSolfege  : true,
 						expanded    : false,							// Upper row (Sol/ABC, sharp/flat, chromatic names) visible; remembered between sessions
 						accidental  : "sharp",
-						solfege     : ["Do", "Re", "Mi", "Fa", "So", "La", "Ti"],
-						solfegeSharp: ["Di", "Ri", "Fi", "Si", "Li"],
-						solfegeFlat : ["Ra", "Me", "Se", "Le", "Te"],
-						letters     : ["C",  "D",  "E",  "F",  "G",  "A",  "B" ],
-						lettersFlat : ["Des", "Es",  "Ges", "As",  "Bes"]
+						solfege     : ["Do",  "Re",  "Mi",  "Fa",  "So",  "La", "Ti" ],
+						solfegeSharp: ["Di",  "Ri",         "Fi",  "Si",  "Li"       ],
+						solfegeFlat : [       "Ra",  "Me",         "Se",  "Le", "Te" ],
+						letters     : ["C",   "D",   "E",   "F",   "G",   "A",  "B"  ],
+						lettersSharp: ["Cis", "Dis",        "Fis", "Gis", "Ais"      ],
+						lettersFlat : [       "Des", "Es",         "Ges", "As", "Bes"]
 					  };
 var maxNrOfSlots    = 8;							// Max number of slots (areas where an object can be placed) at the top half of the screen
 var nrOfSlots       = 4;							// Number of displayed/selectable slots (or set via url param ?slots=#)
